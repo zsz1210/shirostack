@@ -5,7 +5,7 @@ Read this in step 3 when the change is mechanical and touches the whole codebase
 A vertical slice cannot hold such a change, and one ticket that touches everything cannot be reviewed. Split it with expand-contract (also called parallel change):
 
 1. Expand: one ticket adds the new path beside the old one. Old callers keep working.
-2. Migrate: one or more tickets move callers to the new path, each Blocked by the expand ticket. Migrate tickets with disjoint write paths can run in parallel; split them by directory or module so the paths do not overlap.
+2. Migrate: one or more tickets move callers to the new path, each Blocked by the expand ticket. Migrate tickets with disjoint write paths can run in parallel; split them so that no file is in two tickets.
 3. Contract: one ticket deletes the old path, Blocked by every migrate ticket. Its acceptance check shows that nothing uses the old path.
 
 Every ticket lands green: after each one, the project's checks pass and the code works.

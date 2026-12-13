@@ -8,10 +8,10 @@ Run every check on the draft before asking the user. Fix the draft until all pas
 
 1. Coverage: every spec criterion number appears in the Covers of at least one ticket, and every ticket covers at least one criterion.
 2. Derived criteria: every `[derived: <reason>]` has a reason, adds no scope, and contradicts nothing on the spec's out-of-scope list.
-3. Whole-spec criteria: a criterion that only the whole spec can show goes to a final integration ticket.
+3. Whole-spec criteria: a criterion that only the whole spec can show goes to the last real slice, which runs its check. Add a separate final ticket only when that check needs work of its own, such as a new end-to-end fixture.
 4. Graph: every Blocked by names an existing ticket, and the graph has no cycle.
 5. Order: the numbering is a valid execution order; a blocking ticket always has a lower number.
-6. Write paths: for any two tickets with no dependency path between them, the expected write paths do not overlap. When they overlap, add an edge and mark it as a write-path edge, not a real blocker.
+6. Write paths: list files, not folders. For any two tickets with no dependency path between them, no file appears in both. Two tickets that only share a folder do not conflict. When a file is shared, add an edge and mark it as a write-path edge, not a real blocker.
 7. Checks: every ticket has at least one acceptance check that is a command or a concrete observation.
 
 ## Location
@@ -67,7 +67,7 @@ Status: ready
 - <command from the AGENTS.md Commands table, or concrete observation steps>
 
 ## Expected write paths
-- <directory>/
+- <file path>
 
 ## Blocked by
 <ticket numbers, or "none". Write an edge added only because write paths overlap as "NN (write paths overlap)".>
@@ -77,4 +77,5 @@ Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong>
 ```
 
 - An acceptance check is a command or steps whose result someone else can observe. Never write a vague check such as "confirm it works".
+- Mark a write path or risk you inferred because the spec lacked it with "(inferred)".
 - A ticket carries enough to start from it alone and points to the spec instead of copying it.
