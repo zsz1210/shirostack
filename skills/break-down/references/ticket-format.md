@@ -11,7 +11,7 @@ Run every check on the draft before asking the user. Fix the draft until all pas
 3. Whole-spec criteria: a criterion that only the whole spec can show goes to a final integration ticket.
 4. Graph: every Blocked by names an existing ticket, and the graph has no cycle.
 5. Order: the numbering is a valid execution order; a blocking ticket always has a lower number.
-6. Write paths: for any two tickets with no dependency path between them, the expected write paths do not overlap. When they overlap, add an edge.
+6. Write paths: for any two tickets with no dependency path between them, the expected write paths do not overlap. When they overlap, add an edge and mark it as a write-path edge, not a real blocker.
 7. Checks: every ticket has at least one acceptance check that is a command or a concrete observation.
 
 ## Location
@@ -70,7 +70,7 @@ Status: ready
 - <directory>/
 
 ## Blocked by
-<ticket numbers, or "none">
+<ticket numbers, or "none". Write an edge added only because write paths overlap as "NN (write paths overlap)".>
 
 ## Risk
 Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong>
