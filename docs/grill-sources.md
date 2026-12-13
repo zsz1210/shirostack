@@ -1,0 +1,18 @@
+# Grill sources
+
+For human maintainers: this records where the method in [grill](../skills/grill/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
+
+1. Work a design tree in rounds: ask the whole frontier at once, each question with a recommended answer.
+   Source: Matt Pocock, `grilling` (github.com/mattpocock/skills).
+2. Sharpen terms against a glossary, record resolved terms, and write ADRs sparingly (hard to reverse, surprising without context, real trade-off).
+   Source: Matt Pocock, `domain-modeling` (github.com/mattpocock/skills).
+3. Restate the user's goal in your own words and get confirmation before closing.
+   Source: pstack, `in-your-own-words`, by Lauren Tan.
+
+## Why the skill is generic
+
+Earlier versions of grill named Workkeel, its commands and its task contract fields. The skill now produces a spec and writes it where the project's AGENTS.md or CLAUDE.md says, so it works in projects without Workkeel. Projects that use Workkeel paste [templates/workkeel-agents-snippet.md](templates/workkeel-agents-snippet.md) into their AGENTS.md to get the old behavior back.
+
+## Why it is user-invoked
+
+The interview spends the user's time, so only the user should start it, and no other skill calls it. To make it model-invoked, remove `disable-model-invocation: true` and rewrite the description as trigger situations.
