@@ -12,6 +12,7 @@ Run every check on the draft before asking the user. Fix the draft until all pas
 4. Graph: every Blocked by names an existing ticket, and the graph has no cycle.
 5. Order: the numbering is a valid execution order; a blocking ticket always has a lower number.
 6. Write paths: list files, not folders. For any two tickets with no dependency path between them, no file appears in both. Two tickets that only share a folder do not conflict. When a file is shared, add an edge and mark it as a write-path edge, not a real blocker.
+7. Merge small overlap-only tickets: when two tickets are chained only by a write-path edge (neither truly blocks the other) and one of them is small, merge them into one ticket, then renumber and recheck. A ticket is small when it is a narrow, mechanical change, such as a display-name fix or a data-table edit. Offer each merge in the question round.
 7. Checks: every ticket has at least one acceptance check that is a command or a concrete observation.
 
 ## Location

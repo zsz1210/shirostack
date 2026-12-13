@@ -27,7 +27,7 @@ Done when the reply states "already built" with where and asks the user, or "1 t
 
 For each ticket, write the title, the behavior delivered, the criteria it covers, the expected write paths (file level), Blocked by, and the door (one-way or two-way) with its blast radius. Write Blocked by only when the other ticket truly blocks it. When the change is mechanical and codebase-wide (a rename, a shared type change), read [references/wide-changes.md](references/wide-changes.md) first. Run the checks in [references/ticket-format.md](references/ticket-format.md).
 
-Fold a criterion that only the whole spec can show into the last real slice; add a separate final ticket only when that check needs work of its own.
+Fold a criterion that only the whole spec can show into the last real slice, and merge a small ticket into one it is linked to only by shared files; add a separate final ticket only when that check needs work of its own.
 
 Done when every criterion is covered by at least one ticket, every ticket covers at least one criterion and has a runnable or observable check, the graph has no cycle, the numbering is a valid order, and tickets with no dependency path between them have disjoint write paths (compared per file) or an added edge.
 
