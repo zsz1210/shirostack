@@ -1,0 +1,57 @@
+---
+name: break-down
+description: "Break an approved spec into vertical-slice tickets, each with its own acceptance checks and Blocked by."
+disable-model-invocation: true
+---
+
+# break-down
+
+Turn one approved spec into tickets that an executor can start from one ticket plus the spec pointer. Do not implement or dispatch.
+
+- Never edit the spec or make a new product decision. When the spec is missing something, send the user back to [grill](../grill/SKILL.md).
+- Read the project's AGENTS.md managed block for Commands, Glossary, ADRs, Quality baseline, Task records and Conventions. If Task records is "none", ask the user in the first round and record the answer.
+
+## 1. Read the spec and check the gate
+
+Take the spec path from the user or the Specs pointer. Find fields by meaning, not by heading: goal, scope in and out, acceptance criteria with how each is verified, write paths, risk. Number the acceptance criteria A1, A2, … in order. If the spec has no numbers, number them in the index only. The only hard gate is acceptance criteria: if there are none, or a criterion has no verification method, stop, list what is missing and tell the user to run grill. Never guess a criterion. If the spec lacks goal, scope, write paths or risk, do not stop: use what it says and infer the rest per ticket in step 3.
+
+Done when the spec is read and its criteria numbered, or the missing criteria are listed and you have stopped.
+
+## 2. Decide whether to split
+
+Explore the code read-only, and use the project glossary's terms. First check whether the spec's behavior already exists in the code. If it does, stop: say what exists and where, and ask the user whether to break down only the rest, use another spec, or do nothing. Write nothing until the user answers. One verifiable unit makes one ticket: do not force a split, and skip to step 4. Otherwise plan vertical slices, each running through every layer it touches. Put any prefactoring ticket first.
+
+Done when the reply states "already built" with where and asks the user, or "1 ticket" with the reason, or "N slices" and whether there is a prefactoring ticket.
+
+## 3. Draw slices and dependencies
+
+For each ticket, write the title, the behavior delivered, the criteria it covers, the expected write paths (file level), Blocked by, and the door (one-way or two-way) with its blast radius. Write Blocked by only when the other ticket truly blocks it. When the change is mechanical and codebase-wide (a rename, a shared type change), read [references/wide-changes.md](references/wide-changes.md) first. Run the checks in [references/ticket-format.md](references/ticket-format.md).
+
+Fold a criterion that only the whole spec can show into the last real slice, and merge a small ticket into one it is linked to only by shared files; add a separate final ticket only when that check needs work of its own.
+
+Done when every criterion is covered by at least one ticket, every ticket covers at least one criterion and has a runnable or observable check, the graph has no cycle, the numbering is a valid order, and tickets with no dependency path between them have disjoint write paths (compared per file) or an added edge.
+
+## 4. Ask the user in one round
+
+List every ticket by number with its title, Blocked by, behavior delivered and door. Mark every one-way door. Then ask in one round of numbered questions, each with your recommended answer, in the format of [grill](../grill/SKILL.md). Word each question so that "yes" accepts the recommendation. Mark every write path or risk you inferred because the spec lacked it. Ask whether the granularity is right, whether each dependency truly blocks, which tickets to merge or split, and how to handle each one-way door.
+
+```
+Q1 - <title>: <question>
+-> Recommended: <answer>
+```
+
+Until the user approves, write nothing.
+
+Done when the user has approved the final list.
+
+## 5. Write the tickets
+
+Write the index and one file per ticket in the format of [references/ticket-format.md](references/ticket-format.md), at the Task records location. If the project requires tickets to be created through a tool, hand the approved list to that tool instead of writing files.
+
+Done when the index and every ticket exist, the coverage table is complete, and the spec file is unchanged.
+
+## 6. Hand off
+
+Tell the user that the project's executors implement the tickets, and that each finished ticket is checked off in the index. Do not dispatch any ticket.
+
+Done when the reply lists the path of every file written and the frontier: the tickets that can start now.
