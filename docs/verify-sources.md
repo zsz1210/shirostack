@@ -54,6 +54,13 @@ Not borrowed: pstack's `interrogate` and arena (multi-model adversarial review),
 - **Overall verdict.** Both axes pass -> ship. Any fail -> back to the executor. Inconclusive and no fail -> the user decides. This is an AND of two verdicts, not a blended score.
 - **Templates untouched.** How a task-coordination tool maps the record onto its own review input belongs in `docs/templates/`, in a separate change after the trial run.
 
+## Changes after the trials (2026-12-14, user decision)
+
+- **Existing state and retry.** In the blind trial on a real failed candidate, the spec axis checked only what the criteria said and missed two known defects: a settlement write that reset an existing bag balance, and a settlement screen that kept showing "—" after a failed first send was retried successfully. The evidence rules now require, for every change that writes existing state, a check that the prior state survives and a check of the fail-then-retry path. The re-run of that trial is only a sanity check, because the rule was written knowing the answer.
+- **Other surface means inconclusive.** The trials split between "not run" and "inconclusive" when the needed surface was forbidden but another surface had run. Now any evidence from another surface alone is inconclusive. Neither counts as pass.
+- **Loopback ports.** A check inside the project's gate opened a local vite port, and runs were unsure whether that was "network". A loopback port is allowed; connecting to any other host is not. setup-project step 4 uses the same wording, so the two skills agree on what is safe.
+- **Source-text checks.** A check that greps source text shows what the code says, not what it does, so it is recorded as a note.
+
 ## Boundary with the task-coordination tool
 
 Workkeel already separates implementation from review, binds evidence to a commit and file digests, classifies findings as must fix / consider / note / dismiss with reproducible commands, and requires cross-model review at high risk. It also says that "all tests pass" in a report is only the author's word until someone reruns it. So verify does not do gating or bind records; Workkeel does that. verify does the "how to check": what to run for each criterion, whether it ran on the right surface, whether a test really tests behaviour, the standards axis, and scope. When a project uses Workkeel, the verification record maps onto its review evidence (candidate sha to candidate revision, must-fix to must-fix finding); the exact mapping is a separate change, confirmed with Workkeel's maintainers.

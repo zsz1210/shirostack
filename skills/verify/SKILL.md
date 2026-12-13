@@ -11,7 +11,7 @@ Prove, at one exact commit, that a finished ticket meets its spec (spec axis) an
 - Read-only. Never fix code, edit the ticket, index or spec, tick any box, merge or dispatch. The only file you write in the project is the record in step 6; put repro scripts, logs and throwaway worktrees in a scratch folder outside it.
 - Read the project's AGENTS.md managed block for Commands, Quality baseline, Glossary, ADRs, Conventions and Task records. If Task records is "none", ask the user in the first round and record the answer.
 - If this session wrote the change, record the run as "self-check", not "verification", and tell the user to rerun in a fresh session.
-- A check is safe only when it writes nothing outside the worktree or a scratch folder, changes no tracked file, uses no network, and touches no docker or production environment. When unsure, mark it "not run" with the reason.
+- A check is safe only when it writes nothing outside the worktree or a scratch folder, changes no tracked file, connects to no host other than loopback, and touches no docker or production environment. When unsure, mark it "not run" with the reason.
 
 ## 1. Pin the target and check the gate
 
@@ -32,7 +32,7 @@ Done when every criterion has at least one check and surface, every check is mar
 
 ## 3. Run the spec axis
 
-Run each check in the worktree and record the command, observed result and expected result. Give each criterion exactly one verdict. Not run: the check is unsafe, or the user or the project's rules forbid it; give the reason. Inconclusive: it ran on another surface, the project cannot drive the needed surface, or the result does not decide. A criterion with several parts takes its worst part's verdict: fail, then inconclusive, then not run, then pass. For a bug-fix criterion, run the same check on base too: red on base, green on candidate. When a test is the evidence, judge whether it asserts observable behaviour, per the evidence rules. When the criterion needs a surface the project cannot drive, mark it inconclusive and list it as a gap; do not build a harness.
+Run each check in the worktree and record the command, observed result and expected result. Give each criterion exactly one verdict. Not run: the check is unsafe, or the user or the project's rules forbid it; give the reason. Inconclusive: the criterion needs a specific surface but evidence exists only from another surface (including when the right check was forbidden or not run), the project cannot drive the needed surface, or the result does not decide. A criterion with several parts takes its worst part's verdict: fail, then inconclusive, then not run, then pass. Plan every required check in the evidence rules. For a bug-fix criterion, run the same check on base too: red on base, green on candidate. When a test is the evidence, judge whether it asserts observable behaviour, per the evidence rules. When the criterion needs a surface the project cannot drive, mark it inconclusive and list it as a gap; do not build a harness.
 
 Done when every criterion has one verdict, every pass has a command and output summary (or a concrete observation), and every fail has repro steps, observed, expected and the sha.
 
