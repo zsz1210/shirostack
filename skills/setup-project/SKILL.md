@@ -10,7 +10,7 @@ Write the project config that later skills read: where specs, the glossary, ADRs
 
 - Never overwrite an existing file. Merge into it.
 - Never edit inside another tool's marked block. Put this skill's block beside it.
-- On a rerun, update only this skill's managed block and the quality baseline. A rerun is the verification.
+- On a rerun, redo explore, checks and drafts, but update only this skill's managed block and the quality baseline. A rerun is the verification.
 - Do not install tools or add tests, lint, hooks or CI. Record each missing check as a gap.
 - Do not move or rewrite existing project docs, process docs or coding conventions. Point to them.
 
@@ -46,13 +46,13 @@ Done when the user has answered every question.
 
 ## 4. Run safe checks and record them (brownfield only)
 
-Run a check only when it writes nothing outside the repo, changes no tracked file, uses no network, and touches no docker or production environment. Follow the project's own gate and its exclusion lists. When you are unsure whether a check is safe, do not run it: mark it "not run" with the reason and let the user decide. In greenfield, skip this step; every baseline row is "planned".
+First check whether node_modules is a symlink and where build temp files get written. Run a check only when it writes nothing outside the repo, changes no tracked file, uses no network, and touches no docker or production environment. Follow the project's own gate and its exclusion lists. When you are unsure whether a check is safe, do not run it: mark it "not run" with the reason and let the user decide. In greenfield, skip this step; every baseline row is "planned".
 
 Done when every baseline row has a status, and the baseline header has the date, the commit, and whether the working tree was clean.
 
 ## 5. Draft, approve, write
 
-Draft every output in [references/outputs.md](references/outputs.md), which also holds the managed block format and the status words. Present the drafts. Until the user approves them, write nothing. After approval, write or merge each file.
+Draft every output in [references/outputs.md](references/outputs.md), which also holds the managed block format and the status words. Present the drafts, and with them any question that only came up after step 4. Until the user approves them, write nothing. After approval, write or merge each file.
 
 Done when the user has approved the drafts and every required output exists.
 

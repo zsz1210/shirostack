@@ -1,6 +1,6 @@
 # Outputs
 
-Read this in step 5. Write each file below. When the file already exists, merge into it.
+Read this in step 5. Write each file below. When the file already exists, merge into it. Write file content in the language of the project's existing docs. Keep the template headings and markers as they are.
 
 | File | Required | Minimum content |
 | --- | --- | --- |
@@ -92,5 +92,6 @@ Date: <YYYY-MM-DD> · Commit: <short sha> · Working tree: <clean | dirty: what>
 
 - Where it runs: `local`, `CI`, or `none`.
 - Status is exactly one of: `pass`, `fail`, `skip`, `not run`, `missing`, `planned`. Add the reason after `not run` and `skip`.
-- Every `pass` and `fail` must be reproducible by running that row's command.
+- Every `pass` and `fail` must be reproducible by running that row's command. When the project's gate covers a check, run the gate and record that step's result inside the gate, naming the gate in the Status cell.
+- Add a row to the gaps table when a gap fits none of the listed areas.
 - Write one suggested task per gap whose Present is `no` or `partial`.

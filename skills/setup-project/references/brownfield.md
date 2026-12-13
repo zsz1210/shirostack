@@ -8,7 +8,7 @@ The repo itself: package manifests, script definitions, CI config, git hooks, do
 
 ## Finding checks
 
-- Find checks by reading every script definition and manifest, and the CI config and hooks when they exist. Do not decide that a check is missing because no file has a standard name.
+- Find checks by reading the script definitions and manifest, and the CI config and hooks when they exist. When the project's gate already classifies its checks, use that classification instead of reading every script. Do not decide that a check is missing because no file has a standard name.
 - Record custom check scripts and aggregate gates as checks. Note what each one runs.
 - When the project has its own gate command or a list of excluded checks, record both and follow them in step 4.
 - A check with no CI and no hook runs only when someone remembers. Record that as a gap, not as a missing check.
