@@ -5,7 +5,7 @@ description: "Writing agent instructions. Use when creating, editing, or reviewi
 
 # write-skill
 
-Write or review a document an agent follows, so the agent takes the same path every run. The rules behind each step, with their sources, are in [references/rules.md](references/rules.md); read them before step 3 and whenever you review.
+Write or review a document an agent follows, so the agent takes the same path every run.
 
 For AGENTS.md or CLAUDE.md, run steps 3 and 5 only.
 
@@ -28,6 +28,7 @@ Done when the choice and its reason are stated and the description follows the m
 
 - Write ordered steps. End each step with "Done when ..." and a condition someone else could check.
 - Keep in the body what every run needs. Move what only some runs need into `references/` and link it with the condition for reading it.
+- Put content that changes what the agent does in the skill (body or `references/`). Put sources, rationale and research notes in `docs/`, not in the skill.
 - Point to where the project records its tool names, paths and commands (root docs, AGENTS.md, CLAUDE.md, config) instead of writing them into the skill. Add a setup pointer only when the skill cannot work without that config.
 - Link another skill by its path and say when to call it, instead of copying its text.
 - Put personal preferences in the project's AGENTS.md or CLAUDE.md.

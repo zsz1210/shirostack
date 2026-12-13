@@ -19,3 +19,5 @@ In projects that use Workkeel, task records live in the repo's `.ai-org/` (commi
 ## Planned
 
 - Move review-evidence's completeness rule (every must-fix has a repro, observed result, expected result and commit) into a fixed validator in Workkeel later; once it exists, the skill can shrink.
+
+The sources and rationale behind write-skill's rules are in [docs/skill-writing-sources.md](docs/skill-writing-sources.md).

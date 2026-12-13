@@ -1,6 +1,6 @@
-# Skill writing rules
+# Skill writing sources
 
-The 15 rules behind [write-skill](../SKILL.md). Translated from the shirostack skill writing guide draft (2026-12-13), which draws on Matt Pocock's skills (commit 8497ce4) and pstack (commit 67f6abc). Each rule names its source. A note in brackets marks a source changed from the draft or a source that was not checked; see "Source check" at the end.
+For human maintainers: this records the rationale behind [write-skill](../skills/write-skill/SKILL.md), the 15 rules its steps come from. Agents do not read it. Translated from the shirostack skill writing guide draft (2026-12-13), which draws on Matt Pocock's skills (commit 8497ce4) and pstack (commit 67f6abc). Each rule names its source. A note in brackets marks a source changed from the draft or a source that was not checked; see "Source check" at the end.
 
 1. A skill does one job. If existing skills can be composed to do it, do not add a new one.
    Source: Matt Pocock, `SCOPE.md`. [Not checked.]
