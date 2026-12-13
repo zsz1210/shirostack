@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Prove, at one exact commit, that a finished ticket meets its spec (spec axis) and did not lower the project's standards (standards axis). Report the two axes separately.
 
-- Read-only. Never fix code, edit the ticket, index or spec, tick any box, merge or dispatch. The only file you write is the record in step 6.
+- Read-only. Never fix code, edit the ticket, index or spec, tick any box, merge or dispatch. The only file you write in the project is the record in step 6; put repro scripts, logs and throwaway worktrees in a scratch folder outside it.
 - Read the project's AGENTS.md managed block for Commands, Quality baseline, Glossary, ADRs, Conventions and Task records. If Task records is "none", ask the user in the first round and record the answer.
 - If this session wrote the change, record the run as "self-check", not "verification", and tell the user to rerun in a fresh session.
 - A check is safe only when it writes nothing outside the worktree or a scratch folder, changes no tracked file, uses no network, and touches no docker or production environment. When unsure, mark it "not run" with the reason.
@@ -21,14 +21,14 @@ Done when the ticket, spec, base, full candidate sha, changed-file list and a cl
 
 ## 2. Plan the checks
 
-Read [references/evidence-rules.md](references/evidence-rules.md) first. For each criterion, plan one check: start from the ticket's acceptance check and add what is needed. Write its falsifiable claim (condition and expected result), the surface it must be observed on, and whether it is safe. List the quality-baseline checks for the standards axis. Ask about every check that may be unsafe in one round of numbered questions in the format of [grill](../grill/SKILL.md), recommending "do not run".
+Read [references/evidence-rules.md](references/evidence-rules.md) first. For each criterion, plan at least one check, one per part when it has several: start from the ticket's acceptance check and add what is needed. Write its falsifiable claim (condition and expected result), the surface it must be observed on, and whether it is safe. List the quality-baseline checks for the standards axis. Ask about every check that may be unsafe in one round of numbered questions in the format of [grill](../grill/SKILL.md), recommending "do not run".
 
 ```
 Q1 - <title>: <question>
 -> Recommended: do not run
 ```
 
-Done when every criterion has one check and surface, every check is marked safe or "not run" with a reason, and the user has answered every question.
+Done when every criterion has at least one check and surface, every check is marked safe or "not run" with a reason, and the user has answered every question.
 
 ## 3. Run the spec axis
 

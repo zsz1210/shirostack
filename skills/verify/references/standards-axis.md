@@ -4,7 +4,7 @@ Read this in step 5.
 
 ## Baseline regressions
 
-Read the Quality baseline pointer. Rerun, in the worktree, every check whose status is `pass`, using the safe-check rule. A check that goes from pass to fail is a must-fix; its repro is the command and the failing output. Report checks whose baseline status is not `pass` (fail, skip, not run, missing, planned) with their current result, but do not blame them on this change. If the baseline is older than base, also run each failing check on base before calling it a regression.
+Read the Quality baseline pointer. Rerun, in the worktree, every check whose status is `pass`, using the safe-check rule. A check that goes from pass to fail is a must-fix; its repro is the command and the failing output. Report checks whose baseline status is not `pass` (fail, skip, not run, missing, planned) with their current result, but do not blame them on this change. If the baseline is older than base, also run each check that fails on the candidate on base before calling it a regression.
 
 ## Conventions
 

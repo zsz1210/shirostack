@@ -21,7 +21,7 @@ Mode: verification | self-check · Worktree clean at start: yes | no (<what>)
 <extra files and unrequested behaviour, or "none">; door/blast radius: <proved fact | unproven>
 
 ## Standards axis: pass | fail | inconclusive
-| Baseline check | Base | Candidate | Verdict |
+| Baseline check | Baseline status | Candidate | Verdict |
 <convention findings, smell findings>
 
 ## Findings
