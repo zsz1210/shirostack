@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 # grill
 
-Interview the user before work starts and draft the spec, the agreement on what the work is.
+The spec is the agreement on what the work is, made before work starts.
 
-Read where the project's AGENTS.md, CLAUDE.md or docs say specs go and in what format; if they do not say, ask the user in the first round and record the answer.
+Read where the project's AGENTS.md, CLAUDE.md or docs say specs and the glossary go, and the spec format. If they do not say, ask the user in the first round and record the answer.
 
 ## 1. Build the design tree
 
@@ -40,10 +40,10 @@ Done when the frontier is empty and every decision came from the user.
 
 - When a term conflicts with the project glossary, point out the conflict and ask which meaning is meant.
 - When a term is vague, propose a precise one.
-- When a boundary is unclear, test it with a concrete scenario.
-- When the user says how the code works, check the code and report any contradiction.
+- Stress-test every scope boundary with a concrete scenario.
+- When the user says how something works, check the code and report any contradiction.
 
-Done when every term in the draft has one meaning and every claim about the code has been checked.
+Done when every term in the draft has one meaning, every scope boundary has a scenario the user answered, and every claim about how the system works has been checked.
 
 ## 4. Close the interview
 
@@ -59,7 +59,7 @@ Done when the user has approved the draft and the spec exists at the project's s
 
 ## 6. Record what was settled
 
-- When a term is resolved and the project has a glossary file, add the term to it at once.
+- When a term is resolved, add it to the project's glossary at once, not later. If no glossary file exists, create it where the project config or the user's first-round answer places it.
 - Offer an ADR only when the decision is hard to reverse, surprising without context, and the result of a real trade-off.
 
-Done when every resolved term is in the glossary file, if one exists, and every ADR offered meets all three conditions.
+Done when every resolved term is in the project's glossary, and every ADR offered meets all three conditions.
