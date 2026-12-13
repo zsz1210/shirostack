@@ -4,7 +4,7 @@ Read this in step 6.
 
 ## Location and file name
 
-Write one file per run, `NN-verify-<short sha>.md`, in the spec's folder under the Task records location. `NN` is the ticket number. A rerun on a new sha is a new file; keep failed records so the rework trail stays visible. Never tick the ticket or the index. If the project requires records to be created through a tool, hand the approved content to that tool instead of writing the file. Write in the language of the ticket.
+Write one file per run, `NN-verify-<short sha>.md`, next to the ticket file under the Task records location. `NN` is the ticket number. A rerun on a new sha is a new file; keep failed records so the rework trail stays visible. Never tick the ticket or the index. If the project requires records to be created through a tool, hand the approved content to that tool instead of writing the file. Keep the template's headings and verdict words in English; write the content in the language of the ticket.
 
 ## Format
 

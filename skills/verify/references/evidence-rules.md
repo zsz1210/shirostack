@@ -32,7 +32,7 @@ Read the test and imagine two edits:
 
 Also reject: tautological assertions (the expected value is computed by the code under test, or asserts what the setup just wrote), and mock drift (the mock returns something the real dependency no longer does).
 
-Break the behaviour once for real only when the ticket is a one-way door, or the only evidence for a criterion is a test this ticket added. Do it in a separate throwaway worktree, record the edit and the red result, then delete that worktree.
+Break the behaviour for real, once per qualifying criterion, only when the ticket is a one-way door, or the only evidence for a criterion is a test this ticket added. Do it in a separate throwaway worktree, record the edit and the red result, then delete that worktree.
 
 ## Blast radius: one safety fact
 

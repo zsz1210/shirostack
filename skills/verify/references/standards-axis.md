@@ -31,5 +31,5 @@ Cite each smell finding by smell name and the snippet's file and line.
 
 ## Levels
 
-- Skip anything that a formatter, linter, type checker or test already enforces.
+- Do not repeat as a convention or smell finding what a formatter, linter, type checker or test already reports. A pass -> fail in one of those checks is a baseline regression.
 - A finding is must-fix only when a command reproduces it (a regressed check, a failing lint rule). Every other convention or smell finding is at most consider.

@@ -15,13 +15,13 @@ Prove, at one exact commit, that a finished ticket meets its spec (spec axis) an
 
 ## 1. Pin the target and check the gate
 
-Take the ticket from the user or the Task records pointer, and the spec from the ticket. Find fields by meaning, not by heading: acceptance criteria with how each is verified, expected write paths, door and blast radius. If there is no acceptance criterion, or a criterion has no verification method, stop, list what is missing and send the user to [grill](../grill/SKILL.md) (or [break-down](../break-down/SKILL.md) for a ticket). Pin the base (ticket creation commit, branch point or main) and the full candidate sha (default: branch HEAD). Check that the diff is not empty. Create a clean worktree of the candidate; never run in the user's working tree. Run both axes unless the user names one.
+Take the ticket from the user or the Task records pointer, and the spec from the ticket. Find fields by meaning, not by heading: acceptance criteria with how each is verified, expected write paths, door and blast radius. If there is no acceptance criterion, or a criterion has no verification method, stop, list what is missing and send the user to [grill](../grill/SKILL.md) (or [break-down](../break-down/SKILL.md) for a ticket). Pin the base (ticket creation commit, branch point or main) and the full candidate sha (default: branch HEAD). Check that the diff is not empty. Create a clean worktree of the candidate, or use the clean one the user names; never run in the user's working tree. Run both axes unless the user names one.
 
 Done when the ticket, spec, base, full candidate sha, changed-file list and a clean worktree are recorded, or what is missing is listed and you have stopped.
 
 ## 2. Plan the checks
 
-Read [references/evidence-rules.md](references/evidence-rules.md) first. For each criterion, plan one check: start from the ticket's acceptance check and add what is needed. Write its falsifiable claim (condition and expected result), the surface it must be observed on, and whether it is safe. List the quality-baseline checks for the standards axis. Ask about every unsafe or unclear check in one round of numbered questions in the format of [grill](../grill/SKILL.md), recommending "do not run".
+Read [references/evidence-rules.md](references/evidence-rules.md) first. For each criterion, plan one check: start from the ticket's acceptance check and add what is needed. Write its falsifiable claim (condition and expected result), the surface it must be observed on, and whether it is safe. List the quality-baseline checks for the standards axis. Ask about every check that may be unsafe in one round of numbered questions in the format of [grill](../grill/SKILL.md), recommending "do not run".
 
 ```
 Q1 - <title>: <question>
@@ -32,13 +32,13 @@ Done when every criterion has one check and surface, every check is marked safe 
 
 ## 3. Run the spec axis
 
-Run each check in the worktree and record the command, observed result and expected result. Give each criterion exactly one verdict: pass, fail, inconclusive, or not run (with reason). A check on the wrong surface is not a pass. For a bug-fix criterion, run the same check on base too: red on base, green on candidate. When a test is the evidence, judge whether it asserts observable behaviour, per the evidence rules. When the criterion needs a surface the project cannot drive, mark it inconclusive and list it as a gap; do not build a harness.
+Run each check in the worktree and record the command, observed result and expected result. Give each criterion exactly one verdict. Not run: the check is unsafe, or the user or the project's rules forbid it; give the reason. Inconclusive: it ran on another surface, the project cannot drive the needed surface, or the result does not decide. A criterion with several parts takes its worst part's verdict: fail, then inconclusive, then not run, then pass. For a bug-fix criterion, run the same check on base too: red on base, green on candidate. When a test is the evidence, judge whether it asserts observable behaviour, per the evidence rules. When the criterion needs a surface the project cannot drive, mark it inconclusive and list it as a gap; do not build a harness.
 
 Done when every criterion has one verdict, every pass has a command and output summary (or a concrete observation), and every fail has repro steps, observed, expected and the sha.
 
 ## 4. Check scope and blast radius
 
-Compare the changed files with the ticket's expected write paths. List each extra file and any behaviour the spec did not ask for. For a one-way-door ticket, or a diff outside the expected write paths, prove the one fact the change is safe because of, per the evidence rules, or mark it unproven. For a one-way-door ticket, add "recommend independent-model review" to the record.
+Compare the changed files with the ticket's expected write paths. List each extra file and any behaviour the spec did not ask for. For a one-way-door ticket, or a diff outside the expected write paths, prove the one fact the whole change is safe because of, per the evidence rules, or mark it unproven. For a one-way-door ticket, add "recommend independent-model review" to the record.
 
 Done when every extra file is explained as justified or not, and every one-way-door ticket has one safety fact proved or marked unproven.
 
@@ -46,7 +46,7 @@ Done when every extra file is explained as justified or not, and every one-way-d
 
 Follow [references/standards-axis.md](references/standards-axis.md): baseline regressions, the project's conventions, and the smell baseline. Skip what tooling already enforces.
 
-Done when every baseline row has its base status and candidate result, every finding cites its source (file and rule, or smell name and snippet), and no judgement finding is must-fix.
+Done when every baseline row has its status from the baseline file and its candidate result, every finding cites its source (file and rule, or smell name and snippet), and no judgement finding is must-fix.
 
 ## 6. Write the record and hand back
 
