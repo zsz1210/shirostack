@@ -66,7 +66,9 @@ function parseArgs(argv, env) {
   const toInt = (name, value, allowNone) => {
     if (allowNone && value === "none") return Infinity;
     if (!/^\d+$/.test(String(value))) throw new UsageError(`${name} must be a whole number${allowNone ? ' or "none"' : ""}, got "${value}"`);
-    return Number(value);
+    const n = Number(value);
+    if (!Number.isSafeInteger(n)) throw new UsageError(`${name} is too large, got "${value}"`);
+    return n;
   };
   opts.maxDescriptionBytes = toInt("max description bytes", opts.maxDescriptionBytes, false);
   opts.maxUserDescriptionBytes = toInt("max user description bytes", opts.maxUserDescriptionBytes, true);
@@ -76,42 +78,78 @@ function parseArgs(argv, env) {
 }
 
 // Minimal YAML frontmatter reader: top-level `key: value` pairs with plain,
-// single-quoted, double-quoted, or block (| >) scalars. Nested keys are ignored.
+// single-quoted, double-quoted, or block (| >) scalars, with `#` comments
+// outside quotes. Nested keys are ignored. A value this reader cannot parse
+// is left out of data and listed in problems[key] instead of being guessed at.
+const COMMENT = /^\s*(?:#.*)?$/;
+
+// Reads a quoted scalar starting at text[0]; returns { value, rest } or null.
+function readQuoted(text) {
+  const q = text[0];
+  for (let i = 1; i < text.length; i++) {
+    if (q === '"' && text[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (text[i] !== q) continue;
+    if (q === "'" && text[i + 1] === "'") {
+      i++;
+      continue;
+    }
+    const inner = text.slice(1, i);
+    let value;
+    if (q === "'") value = inner.replace(/''/g, "'");
+    else {
+      try {
+        value = JSON.parse(`"${inner}"`);
+      } catch {
+        value = inner.replace(/\\(.)/g, (_, c) => ({ n: "\n", t: "\t", "0": "\0" })[c] ?? c);
+      }
+    }
+    return { value, rest: text.slice(i + 1) };
+  }
+  return null;
+}
+
 function parseFrontmatter(text) {
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
   if (!match) return null;
   const data = {};
+  const problems = {};
   const lines = match[1].split(/\r?\n/);
   const isContinuation = (line) => line !== undefined && (/^\s+\S/.test(line) || line.trim() === "");
   for (let i = 0; i < lines.length; i++) {
     const kv = lines[i].match(/^([A-Za-z0-9_-]+):(?:\s+(.*))?$/);
     if (!kv) continue;
     const key = kv[1];
-    let raw = (kv[2] ?? "").trim();
+    delete problems[key];
+    const raw = (kv[2] ?? "").trim();
     const cont = [];
     while (isContinuation(lines[i + 1])) cont.push(lines[++i].trim());
     while (cont.length && cont[cont.length - 1] === "") cont.pop();
     let value;
-    if (/^[|>][+-]?$/.test(raw)) {
-      value = raw[0] === "|" ? cont.join("\n") : cont.join(" ").replace(/\s+/g, " ").trim();
+    const block = raw.match(/^([|>])[1-9]?[+-]?[1-9]?(\s.*)?$/);
+    if (block && COMMENT.test(block[2] ?? "")) {
+      // Block scalar: the header may carry a comment; the content is literal.
+      value = block[1] === "|" ? cont.join("\n") : cont.join(" ").replace(/\s+/g, " ").trim();
+    } else if (raw.startsWith('"') || raw.startsWith("'")) {
+      const q = readQuoted([raw, ...cont].join(" "));
+      if (!q) problems[key] = "unterminated quoted value";
+      else if (!COMMENT.test(q.rest)) problems[key] = `text after the closing quote: ${q.rest.trim()}`;
+      else value = q.value;
+    } else if (/^[[{&*!%@`]/.test(raw)) {
+      problems[key] = `YAML syntax this checker does not read (${raw[0]}); use a plain or quoted string`;
     } else {
-      if (cont.length) raw = [raw, ...cont].join(" ").trim();
-      if (raw.startsWith('"')) {
-        try {
-          value = JSON.parse(raw);
-        } catch {
-          value = raw.replace(/^"|"$/g, "");
-        }
-      } else if (raw.startsWith("'")) {
-        value = raw.replace(/^'|'$/g, "").replace(/''/g, "'");
-      } else {
-        value = raw.replace(/\s+#.*$/, "");
-      }
+      // Plain scalar: a comment starts at "#" that begins the value or follows whitespace.
+      value = [raw, ...cont]
+        .map((part) => part.replace(/(?:^|\s+)#.*$/, "").trim())
+        .filter(Boolean)
+        .join(" ");
     }
     data[key] = value;
   }
   const frontmatterLines = match[0].split(/\r?\n/).length - (match[0].endsWith("\n") ? 1 : 0);
-  return { data, body: text.slice(match[0].length), bodyStartLine: frontmatterLines + 1 };
+  return { data, problems, body: text.slice(match[0].length), bodyStartLine: frontmatterLines + 1 };
 }
 
 // Markdown files whose links and wording belong to the skill: SKILL.md,
@@ -134,16 +172,24 @@ function skillMarkdownFiles(skillDir) {
 }
 
 // Blank out fenced code blocks so example links inside them are not checked.
+// A fence closes only on the same marker character, at least as long as the
+// opening run, with nothing after it (so ~~~ inside ``` is content).
 function stripFences(text) {
-  let inFence = false;
+  let fence = null;
   return text
     .split("\n")
     .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) {
-        inFence = !inFence;
+      if (fence) {
+        const close = line.match(/^\s*(`{3,}|~{3,})\s*$/);
+        if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
         return "";
       }
-      return inFence ? "" : line;
+      const open = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+      if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
+        fence = open[1];
+        return "";
+      }
+      return line;
     })
     .join("\n");
 }
@@ -152,26 +198,87 @@ function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
 }
 
+// Reads a link destination starting at text[start]: <...> or a run with
+// balanced parentheses and backslash escapes. Returns { dest, end } or null.
+function readDestination(text, start) {
+  let i = start;
+  if (text[i] === "<") {
+    let dest = "";
+    for (i++; i < text.length && text[i] !== "\n"; i++) {
+      if (text[i] === "\\" && i + 1 < text.length) dest += text[++i];
+      else if (text[i] === "<") return null;
+      else if (text[i] === ">") return { dest, end: i + 1 };
+      else dest += text[i];
+    }
+    return null;
+  }
+  let dest = "";
+  let depth = 0;
+  for (; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\" && i + 1 < text.length && /[!-/:-@[-`{-~]/.test(text[i + 1])) dest += text[++i];
+    else if (/\s/.test(c)) break;
+    else if (c === "(") {
+      depth++;
+      dest += c;
+    } else if (c === ")") {
+      if (depth === 0) break;
+      depth--;
+      dest += c;
+    } else dest += c;
+  }
+  return dest && depth === 0 ? { dest, end: i } : null;
+}
+
+// Turns a link target into a local file path, or null for URLs, anchors and
+// absolute paths. The query and fragment are cut off before percent-decoding,
+// so %23 and %3F stay part of the file name.
+function localPath(target) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#") || target.startsWith("/")) return null;
+  const path = target.split(/[?#]/)[0];
+  if (!path) return null;
+  return path
+    .split("/")
+    .map((part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return part;
+      }
+    })
+    .join("/");
+}
+
+// Markdown links and reference definitions resolve against the file they are
+// in. A bare references/... path in prose resolves against the skill folder;
+// text inside a link (label or destination) is not rescanned as a bare path.
 function findReferences(text) {
   const found = [];
   const scan = stripFences(text);
-  const patterns = [
-    { re: /!?\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+["'(][^)]*)?\)/g, base: "file" },
-    { re: /^[ \t]*\[[^\]\n]+\]:[ \t]*<?(\S+?)>?(?:[ \t]+.*)?$/gm, base: "file" },
-    { re: /(?<![\w./-])references\/[\w./-]*[\w-]/g, base: "skill", whole: true },
-  ];
-  for (const { re, base, whole } of patterns) {
-    for (const m of scan.matchAll(re)) {
-      const target = whole ? m[0] : m[1];
-      if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#") || target.startsWith("/")) continue;
-      const path = target.split("#")[0].split("?")[0];
-      if (!path) continue;
-      let decoded = path;
-      try {
-        decoded = decodeURI(path);
-      } catch {}
-      found.push({ target: decoded, base, line: lineOf(scan, m.index) });
-    }
+  const linkSpans = [];
+  const add = (target, base, index) => {
+    const path = localPath(target);
+    if (path) found.push({ target: path, base, line: lineOf(scan, index) });
+  };
+  for (const m of scan.matchAll(/!?\[[^\]\n]*\]\(/g)) {
+    let i = m.index + m[0].length;
+    while (scan[i] === " " || scan[i] === "\t") i++;
+    const d = readDestination(scan, i);
+    if (!d) continue;
+    const close = scan.slice(d.end).match(/^(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/);
+    if (!close) continue;
+    linkSpans.push([m.index, d.end + close[0].length]);
+    add(d.dest, "file", m.index);
+  }
+  for (const m of scan.matchAll(/^[ \t]*\[[^\]\n]+\]:[ \t]*/gm)) {
+    const d = readDestination(scan, m.index + m[0].length);
+    if (!d) continue;
+    linkSpans.push([m.index, d.end]);
+    add(d.dest, "file", m.index);
+  }
+  const inLink = (index) => linkSpans.some(([from, to]) => index >= from && index < to);
+  for (const m of scan.matchAll(/(?<![\p{L}\p{N}_./-])references\/[\p{L}\p{N}_./-]*[\p{L}\p{N}_-]/gu)) {
+    if (!inLink(m.index)) add(m[0], "skill", m.index);
   }
   return found;
 }
@@ -189,7 +296,11 @@ function checkSkill(skillDir, opts) {
     errors.push({ file: skillFile, msg: "no frontmatter block (--- ... --- at the top of SKILL.md)" });
   } else {
     const { data } = fm;
+    for (const key of ["name", "description", "disable-model-invocation"]) {
+      if (fm.problems[key]) errors.push({ file: skillFile, msg: `cannot read \`${key}\` in frontmatter: ${fm.problems[key]}` });
+    }
     for (const key of ["name", "description"]) {
+      if (fm.problems[key]) continue;
       if (typeof data[key] !== "string" || data[key].trim() === "") errors.push({ file: skillFile, msg: `missing or empty \`${key}\` in frontmatter` });
     }
     if (typeof data.name === "string" && data.name.trim() && data.name.trim() !== folder) {
