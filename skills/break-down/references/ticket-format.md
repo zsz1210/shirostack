@@ -1,0 +1,80 @@
+# Ticket format
+
+Read this in step 3 for the checks and in step 5 for the file formats.
+
+## Checks (step 3)
+
+Run every check on the draft before asking the user. Fix the draft until all pass.
+
+1. Coverage: every spec criterion number appears in the Covers of at least one ticket, and every ticket covers at least one criterion.
+2. Derived criteria: every `[derived: <reason>]` has a reason, adds no scope, and contradicts nothing on the spec's out-of-scope list.
+3. Whole-spec criteria: a criterion that only the whole spec can show goes to a final integration ticket.
+4. Graph: every Blocked by names an existing ticket, and the graph has no cycle.
+5. Order: the numbering is a valid execution order; a blocking ticket always has a lower number.
+6. Write paths: for any two tickets with no dependency path between them, the expected write paths do not overlap. When they overlap, add an edge.
+7. Checks: every ticket has at least one acceptance check that is a command or a concrete observation.
+
+## Location
+
+Write one folder per spec, `<spec-slug>/`, under the Task records location. When there is only one ticket, the index may be left out. Write in the language of the spec. Put no code snippets or line numbers in any file; they go stale. The one exception is a decisive type or state-machine shape.
+
+## index.md
+
+```markdown
+# <spec title>: tickets
+
+Spec: <path to the spec>
+
+| # | Ticket | Blocked by | Door | Done |
+| --- | --- | --- | --- | --- |
+| 01 | [<title>](01-<slug>.md) | none | two-way | [ ] |
+
+## Dependency graph
+
+<text list or Mermaid graph of the Blocked by edges>
+
+## Coverage
+
+| Criterion | Tickets |
+| --- | --- |
+| A1: <short text> | 01, 03 |
+
+## Frontier
+
+<tickets with no open Blocked by>
+```
+
+When the spec has no criterion numbers, the Coverage table is where A1, A2, … are assigned. Give each number its short text there.
+
+## NN-slug.md
+
+`NN` is the two-digit ticket number, blocking tickets first.
+
+```markdown
+# NN - <title>
+
+Spec: <path to the spec>
+Status: ready
+
+## Behavior delivered
+<what a user or caller can do when this ticket lands>
+
+## Covers
+- [A2] <short text>
+- [derived: <reason>] <criterion this slice needs>
+
+## Acceptance checks
+- <command from the AGENTS.md Commands table, or concrete observation steps>
+
+## Expected write paths
+- <directory>/
+
+## Blocked by
+<ticket numbers, or "none">
+
+## Risk
+Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong>
+```
+
+- An acceptance check is a command or steps whose result someone else can observe. Never write a vague check such as "confirm it works".
+- A ticket carries enough to start from it alone and points to the spec instead of copying it.
