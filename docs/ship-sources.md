@@ -45,6 +45,10 @@ All decisions below were approved by the user on 2026-12-14.
 - **Templates untouched.** The mapping onto the task-coordination tool is a separate change (see Boundary).
 - **Trial later.** The trial plan (this repo's PRs #1–#5 for the two-way, no-record and stale cases; the brownfield merges for one-way migrations) is run later by someone else, in a fresh session, blind.
 
+## Changes after the trials (2026-12-14, user decision)
+
+- **Each field at most 2 sentences.** In the trials, drafts squeezed long lists into single lines to stay under the 15-line cap, so several fields were crammed and hard to read. The cap still counts only non-blank lines.
+
 ## Boundary with the task-coordination tool
 
 Workkeel assigns each task a risk level (low / standard / high / critical) and raises the floor from the write paths a task touches. That is a different thing from the door: the door asks whether the change can be undone cheaply after merge; the risk level asks how bad a mistake would be and how much review it needs. The door and blast radius can be one input to the risk level, and the merge-risk draft can be attached to a PR or task record. Whether and how to map one onto the other is a later, separate change in `docs/templates/`, confirmed with Workkeel's maintainers. The skill itself names no tool.

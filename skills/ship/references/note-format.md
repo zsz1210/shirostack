@@ -27,7 +27,7 @@ Safety fact: <fact> — proved (<command, result>) | unproven (<why>)
 - recommend independent-model review (one-way door only)
 ```
 
-- The section is 15 lines at most, not counting blank lines. For a stale record, put the changed files on the "not verified" line.
+- The section is 15 lines at most, counting only non-blank lines; blank lines do not count. Each field has at most 2 sentences. For a stale record, put the changed files on the "not verified" line.
 - Keep headings and field names in English; write the content in the language of the PR.
 - Put summaries and evidence file paths, not full logs.
 - When the PR has a template, the section goes under the template; never replace the template or the author's description.
