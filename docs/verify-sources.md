@@ -1,0 +1,89 @@
+# verify sources
+
+For human maintainers: this records where the method in [verify](../skills/verify/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
+
+1. Two axes in one skill (spec and standards), reported separately and never merged into one conclusion; every finding cites its source; the 12-smell baseline; repo standards override the baseline; review in a context that did not write the code; judgement findings do not converge between runs; parallel review subagents can recurse (one report saw more than 50 agents).
+   Source: Matt Pocock, `skills/engineering/code-review/SKILL.md` and `docs/engineering/code-review.md` (github.com/mattpocock/skills, commit 8497ce4).
+2. Review comes at the end and in a clean context.
+   Source: Matt Pocock, `skills/engineering/implement/SKILL.md` and `implement-spec/SKILL.md`.
+3. Seams, tautological assertions and mock drift.
+   Source: Matt Pocock, `skills/engineering/tdd/SKILL.md`.
+4. Evidence and merge danger in the PR. Belongs to ship, not used here.
+   Source: Matt Pocock, `skills/engineering/pr/SKILL.md`.
+5. Falsifiable claim, baseline and treatment runs, and three verdicts including inconclusive.
+   Source: cursor-team-kit, `verify-this` (pstack repo, commit 67f6abc).
+6. Verify the real thing, not a proxy; "it compiles" and the author's report do not count.
+   Source: pstack, `principle-prove-it-works` and `poteto-mode/playbooks/feature.md` step 5.
+7. The two imagined edits (break the behaviour, change the internals).
+   Source: pstack, `principle-test-behavior-not-implementation`.
+8. Name the one fact a change is safe because of, and prove it by running real code.
+   Source: pstack, `blast-radius`.
+9. Proof standards: walk the real user path, check side effects, and observe what a dry run actually skipped.
+   Source: pstack, `create-verification-skill`.
+10. Only the verdict of an agent that did not write the code counts.
+    Source: pstack, `poteto-mode/playbooks/shipping.md`. Also read: `poteto-mode/playbooks/bug-fix.md`, `show-me-your-work`.
+11. The safe-check rule, the status words and the quality baseline format.
+    Source: [setup-project](../skills/setup-project/SKILL.md) step 4 and [outputs.md](../skills/setup-project/references/outputs.md).
+12. The ticket fields verify reads (Covers, acceptance checks, expected write paths, door and blast radius).
+    Source: [break-down](../skills/break-down/references/ticket-format.md).
+13. Finding levels and must-fix evidence. Called, not copied.
+    Source: [review-evidence](../skills/review-evidence/SKILL.md).
+14. Format and conventions: [write-skill](../skills/write-skill/SKILL.md), [grill](../skills/grill/SKILL.md), [break-down-sources.md](break-down-sources.md).
+15. The task-coordination tool's evidence and review docs (Workkeel public main 050606b: `docs/concepts/evidence-guarantees.md`, `docs/operations/workkeel-review-assessment.md`, `docs/operations/workkeel-evidence.md`), read only to draw the boundary below.
+16. A read-only look at a brownfield game project's closed tasks: one that passed review, one whose tests were all green but whose review found two defects, and a check script that once reached production through docker.
+
+Not borrowed: pstack's `interrogate` and arena (multi-model adversarial review), `benchmark-checklist` (performance measurement), and `maintain-verification-skill` (only useful once a harness exists).
+
+## Decisions
+
+- **Why a new skill, and why review-evidence stays.** review-evidence is short and model-invoked, so any review reaches it, not only verify. The README already plans to move its completeness rule into the task-coordination tool, and merging would drag verify along. Following write-skill step 1, verify links it by path and calls it in the last step instead of copying its levels. Rejected: folding review-evidence into verify (loses its independent reach), copying its rules (duplication).
+- **Standards as a second axis, not a separate skill.** Both axes read the same diff, commit and ticket; a separate skill would pin the commit and write a record again. Pocock's code-review is also one skill with two axes reported apart. Split it into its own skill when the standards reference grows past about 40 lines, or when the standards axis is often wanted alone. Rejected: a `check-standards` skill now (no project has written conventions to check yet, so it would be an empty shell); postponing the axis (baseline regressions are cheap to catch now).
+- **Why user-invoked.** It runs many commands, takes time, and its result needs a person to decide what happens next. That matches grill and break-down. A model-invoked version would let the executor call it on its own work, which is not verification.
+- **Bind evidence to a full sha, run in a clean worktree.** Dirty files would pollute results and running in the user's tree could break their work. The record states the sha and whether the tree was clean.
+- **Self-check, not refusal.** When the session wrote the change, it still runs but records "self-check" and asks for a fresh-session rerun. Refusing outright would block fast solo iteration.
+- **Four verdicts.** pass, fail, inconclusive, not run with a reason: setup-project's status words plus verify-this's inconclusive. A binary pass/fail forces a guess.
+- **Wrong surface is not a pass.** A unit test for a screen criterion is the most common false positive.
+- **Break the behaviour once, only sometimes.** Only for a one-way-door ticket, or when the only evidence is a test this ticket added. Doing it for every criterion is precise but slow; never doing it lets a test stay green forever.
+- **Bug fixes run on base too.** Without red on base, the check may have passed all along.
+- **Scope and blast radius.** Extra files and unrequested behaviour are reported (Pocock's scope creep). Listing callers is grep work; proving one safety fact by running code is the useful part.
+- **Standards: mechanical vs judgement.** A baseline check that goes pass -> fail is a must-fix with a command repro. Convention and smell findings are at most consider, because they cannot be proven without a run and do not converge between runs. Checks already failing in the baseline are reported, not blamed.
+- **No subagents in v1.** The two axes run in order in one session and are written apart. Parallel fresh-context subagents are cleaner but depend on the harness and can recurse.
+- **No harness.** When a criterion needs a surface the project cannot drive, the verdict is inconclusive and the gap is listed. Whether to add a setup step for verification waits for the trial.
+- **No multi-model review, no benchmarks.** One-way-door tickets get a "recommend independent-model review" note. Measured-number criteria are not run, with the reason.
+- **One record file per run**, at Task records, failed ones kept, so retro can see the rework trail and ship can read the result. verify never ticks tickets or the index; that is the executor's or the user's job.
+- **Overall verdict.** Both axes pass -> ship. Any fail -> back to the executor. Inconclusive and no fail -> the user decides. This is an AND of two verdicts, not a blended score.
+- **Templates untouched.** How a task-coordination tool maps the record onto its own review input belongs in `docs/templates/`, in a separate change after the trial run.
+
+## Changes after the trials (2026-12-14, user decision)
+
+- **Existing state and retry.** In the blind trial on a real failed candidate, the spec axis checked only what the criteria said and missed two known defects: a settlement write that reset an existing bag balance, and a settlement screen that kept showing "—" after a failed first send was retried successfully. The evidence rules now require, for every change that writes existing state, a check that the prior state survives and a check of the fail-then-retry path. The re-run of that trial is only a sanity check, because the rule was written knowing the answer.
+- **Other surface means inconclusive.** The trials split between "not run" and "inconclusive" when the needed surface was forbidden but another surface had run. Now any evidence from another surface alone is inconclusive. Neither counts as pass.
+- **Loopback ports.** A check inside the project's gate opened a local vite port, and runs were unsure whether that was "network". A loopback port is allowed; connecting to any other host is not. setup-project step 4 uses the same wording, so the two skills agree on what is safe.
+- **Source-text checks.** A check that greps source text shows what the code says, not what it does, so it is recorded as a note.
+
+## Boundary with the task-coordination tool
+
+Workkeel already separates implementation from review, binds evidence to a commit and file digests, classifies findings as must fix / consider / note / dismiss with reproducible commands, and requires cross-model review at high risk. It also says that "all tests pass" in a report is only the author's word until someone reruns it. So verify does not do gating or bind records; Workkeel does that. verify does the "how to check": what to run for each criterion, whether it ran on the right surface, whether a test really tests behaviour, the standards axis, and scope. When a project uses Workkeel, the verification record maps onto its review evidence (candidate sha to candidate revision, must-fix to must-fix finding); the exact mapping is a separate change, confirmed with Workkeel's maintainers.
+
+## Terminology
+
+| Term | Status |
+| --- | --- |
+| verification (built right, against the spec; validation, building the right thing, belongs to feedback) | Established term (software V&V) |
+| acceptance criteria, traceability, regression, baseline, scope creep, blast radius, one-way / two-way door, red before green, code smell, falsifiable, seam | Established terms |
+| spec axis / standards axis | Pocock's naming, not an industry term; the usual phrasing is requirements conformance and code-review maintainability |
+| wrong surface, the inconclusive verdict | Borrowed from pstack (verify-this, feature playbook), not common |
+| self-check (the author verifying their own change) | Our own coinage |
+| both axes pass means pass | Our own rule (not a blended conclusion) |
+| "Done when", the `NN-verify-<short sha>.md` file name and format, the Not run section | Our own coinage |
+
+## Risks
+
+1. The spec axis only checks written criteria, so it can miss defects no criterion names. Scope, blast radius and the one-way-door safety fact reduce this but do not guarantee it. This is the largest risk and the first trial result to read.
+2. All-green tests can give false comfort. Reading the test and breaking the behaviour once help, but both cost more than running a command; if the trial shows they are too slow, adjust the rule.
+3. Running checks has side effects: build and gate commands write output folders and caches. A throwaway worktree, a safe environment and "not run" as the default limit this, but the safety rule is text, not a mechanism. Whether to add a checkable guard waits for the trial.
+4. A self-check can be mistaken for verification. Only the record's label and the user's habit prevent it.
+5. Records pile up: one file per rerun. retro needs them, but the Task records location must have room.
+6. The 60-line body budget is tight; move more into references if it grows.
+7. Overlap with the task-coordination tool: it already reviews and binds evidence, so verify may look like an extra layer. The boundary above states the split; the template mapping is confirmed separately.
+8. Sampling: the trials use one project and one kind of task (game features). Use it once more on a different project or kind of task before adjusting the rules.

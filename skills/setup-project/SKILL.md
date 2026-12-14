@@ -46,7 +46,7 @@ Done when the user has answered every question.
 
 ## 4. Run safe checks and record them (brownfield only)
 
-First check whether node_modules is a symlink and where build temp files get written. Run a check only when it writes nothing outside the repo, changes no tracked file, uses no network, and touches no docker or production environment. Follow the project's own gate and its exclusion lists. When you are unsure whether a check is safe, do not run it: mark it "not run" with the reason and let the user decide. In greenfield, skip this step; every baseline row is "planned".
+First check whether node_modules is a symlink and where build temp files get written. Run a check only when it writes nothing outside the repo, changes no tracked file, connects to no host other than loopback, and touches no docker or production environment. Follow the project's own gate and its exclusion lists. When you are unsure whether a check is safe, do not run it: mark it "not run" with the reason and let the user decide. In greenfield, skip this step; every baseline row is "planned".
 
 Done when every baseline row has a status, and the baseline header has the date, the commit, and whether the working tree was clean.
 
