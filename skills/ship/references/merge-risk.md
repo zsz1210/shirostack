@@ -1,0 +1,32 @@
+# Merge risk
+
+Read this in step 1 for the stale-record rule, and in steps 2 and 3 to judge the door and the safety fact.
+
+## Door: what does it cost to undo after merge?
+
+One-way when any of these holds, even after the commit is reverted:
+
+- Stored data is deleted or rewritten.
+- A database migration's down step drops data users wrote. Having a down file does not make it two-way; read what the down step drops.
+- Something is sent outward: published, sent, notified. A revert does not unsend it.
+- A public interface or data format that others depend on is removed or changed.
+- A structure change has already been applied to production.
+- The project's Conventions or ADRs list this kind of change as always one-way.
+
+Two-way: reverting the commit restores the previous state and leaves no side effect.
+
+Unsure: one-way, with the reason you are unsure. Diff size does not decide the door.
+
+Evidence for the door is a file in the diff (the down step, the sending code) or a command result. The author's "easy to revert" in the PR text is not evidence.
+
+## Safety fact
+
+Name the one fact the change is safe because of, and prove it by running real code, per verify's [evidence rules](../../verify/references/evidence-rules.md) ("Blast radius: one safety fact"). Prefer the verify record's fact when the record is current. Write proved with the command and its result, or unproven with why.
+
+## Stale verify record
+
+Compare the record's Candidate sha with the head sha. When they differ, mark the record stale and list the commits in `<candidate>..<head>` and the files they change. Do not decide on your own that the difference is harmless; the user decides whether to rerun verify.
+
+## Planned door versus actual door
+
+Read the ticket's Risk line (Door and Blast radius; a value marked "(inferred)" was a guess at planning time). When the planned door differs from the door you found, state both and the reason in the draft. When no ticket gives a door, say so.
