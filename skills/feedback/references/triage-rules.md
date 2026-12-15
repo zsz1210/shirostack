@@ -9,7 +9,7 @@ Read this before step 2, and again in steps 3 to 5 to give results, statuses and
 
 ## Categories (one per item)
 
-- bug: the product does something wrong against expected behaviour. performance: it is slow, heavy or drains resources. feature request: it asks for behaviour the product does not have. question or feedback: a question, praise or general opinion.
+- bug: the product does something wrong against expected behaviour. performance: it is slow, heavy or drains resources. feature request: it asks for behaviour the product does not have, or that the reporter did not find; it stays a feature request even when the feature already exists. question or feedback: a question, praise or general opinion.
 - When bug and feature request cannot be told apart (the expected behaviour was never decided), mark needs decision instead of guessing.
 
 ## Dedupe results
@@ -29,11 +29,11 @@ Read this before step 2, and again in steps 3 to 5 to give results, statuses and
 
 ## Statuses and routes (one each per item, with a reason)
 
-- needs decision: the user must decide what the expected behaviour is, or whether a rejected request still stands. Route: the user.
-- needs info: version, steps or screen are missing. Route: the user, who decides whether to ask the reporter.
+- needs decision: the user must decide the expected behaviour, or whether a rejected request still stands. Route: user.
+- needs info: version, steps or screen are missing. Route: user, who decides whether to ask the reporter.
 - ready for grill: a feature request, a bug (even a clear one) without an approved spec, or unclear scope. Route: grill. Never draft a bug ticket or spec yourself.
 - ready for break-down: an approved spec with acceptance criteria already covers the item. Route: break-down.
-- no action: a confident duplicate, already fixed, not a problem, or a rejection the user keeps. Route: stays in the record.
+- no action: a confident duplicate, already fixed, not a problem, a rejection the user keeps, or a feature request for a feature that already exists (say where it is). Route: stays in the record.
 
 ## Needs-info questions
 

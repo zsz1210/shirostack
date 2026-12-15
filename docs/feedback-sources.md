@@ -55,6 +55,11 @@ All decisions below were approved by the user on 2026-12-15.
 
 feedback: outside reports -> category, reproduction, route; it asks whether the product meets its users' needs (validation). The write-back-rules stage (retro v2): closed task records and rework -> a mistake class seen twice -> a lint, test or architecture check; it asks what the development process keeps getting wrong. The regression marks in a feedback record can be one input to that stage; feedback itself never proposes a check.
 
+## Changes after the trial (2026-12-15, user decision)
+
+- **A request keeps the category feature request even when the feature already exists.** In the trial, a request for CSV export that the app already offers (Pro) was filed as "question or feedback". The category now follows what the reporter asked for; the "already exists" finding goes in the status (no action) and the reason.
+- **Record terms defined.** A cold reader could not tell what the route "user" meant, who sends needs-info questions and reply drafts, or what "Read-back: pending" means. The record format now says: "user" means the user decides or acts and nothing is sent automatically; questions and drafts are sent only by the user, manually; "pending" means not fixed yet, or not yet rechecked after a fix.
+
 ## Boundary with the task-coordination tool
 
 When a project uses Workkeel, a feedback record can be an input to a later spec or task; a feedback item is not itself a task. Whether and how to map the record onto Workkeel is a later, separate change in `docs/templates/`, made after the trial and confirmed with Workkeel's maintainers. The skill itself names no tool.

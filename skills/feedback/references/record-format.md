@@ -33,4 +33,6 @@ Scope: <period or version> · Sources: <review / support / crash / analytics / o
 - Keep headings and field names in English; write the content in the language of the project's documents.
 - No personal data. Do not paste whole crash reports or logs; write a summary and the scratch path.
 - Every reply draft is marked not sent. Never send it.
+- Route "user": the user decides or acts on the item; nothing is sent automatically. Needs-info questions and reply drafts are sent only by the user, manually, if they choose.
+- Read-back: pending: the item has not been fixed yet, or no rerun has repeated its steps after a fix. A rerun fills it with the same steps, the sha and whether the problem is gone.
 - On a rerun, the new record repeats each earlier fixed item with its Read-back filled.
