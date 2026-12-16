@@ -17,9 +17,9 @@ Turn one batch of feedback from outside (user bug reports, reviews, support mess
 
 ## 1. Collect and pin the batch
 
-Take the feedback and the scope (period or version) from the user; with no scope, use all of it. Number each report F1, F2, ... and record its source kind, date, product version (or unknown) and original wording. Anonymize before writing anything: names, accounts, emails and device identifiers become "reporter A", "reporter B" and so on; keep the originals only in scratch or with the user. On a rerun, also read the previous feedback records.
+Take the feedback and the scope (period or version) from the user; with no scope, use all of it. Number each report F1, F2, ... and record its source kind, date, product version (or unknown) and original wording. Anonymize before writing anything: names, accounts, emails and device identifiers become "reporter A", "reporter B" and so on; keep the originals only in scratch or with the user. On a rerun, also read the previous feedback records. With no new feedback but earlier items marked fixed, do not stop: go on to the read-back in step 4, naming each earlier item by its record path and item ID.
 
-Done when every report has a number, source kind, date and version, and no personal data remains outside scratch; or there is no feedback, and you have said so and stopped.
+Done when every report has a number, source kind, date and version, and no personal data remains outside scratch; or there is no new feedback and no earlier item marked fixed, and you have said so and stopped.
 
 ## 2. Read each report
 
@@ -35,9 +35,9 @@ Done when every report sits in exactly one item, and every item has its dedupe r
 
 ## 4. Reproduce shallowly
 
-For bug and performance items, follow the reporter's steps once or a few times in a throwaway worktree or scratch folder, bound to a full commit sha. Answer only "is it real, and roughly where"; do not look for the root cause or fix anything. Give one result: reproduced, with the four evidence parts of [review-evidence](../review-evidence/SKILL.md) (steps, observed, expected, full sha); not reproduced; insufficient detail; or not run, with the reason (needs a real device, production, a purchase, or is unsafe). An already-fixed item counts as confirmed fixed only when the same steps no longer reproduce it; otherwise write unconfirmed. On a rerun, repeat the recorded steps for every item marked fixed and fill its read-back.
+For bug and performance items, follow the reporter's steps once or a few times in a throwaway worktree or scratch folder, bound to a full commit sha. Answer only "is it real, and roughly where"; do not look for the root cause or fix anything. Give one result: reproduced, with the four evidence parts of [review-evidence](../review-evidence/SKILL.md) (steps, observed, expected, full sha); not reproduced, with the steps tried, the surface and the full sha tested; insufficient detail; or not run, with the reason (needs a real device, production, a purchase, or is unsafe). An already-fixed item counts as confirmed fixed only when the same steps no longer reproduce it; otherwise write unconfirmed. On a rerun, repeat the recorded steps for every earlier item marked fixed (by record path and item ID) and fill its read-back; when those steps are missing or cannot be repeated, record the read-back as not run with the reason.
 
-Done when every bug and performance item has one result, every reproduced result has all four parts, every not run has a reason, and every fixed item from an earlier record has a read-back.
+Done when every bug and performance item has one result, every reproduced result has all four parts, every not-reproduced result has its steps, surface and sha, every not run has a reason, and every fixed item from an earlier record has a read-back.
 
 ## 5. Suggest status, severity and route
 

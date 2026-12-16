@@ -1,6 +1,6 @@
 # Merge risk
 
-Read this in step 1 for the stale-record rule, and in steps 2 and 3 to judge the door and the safety fact.
+Read this in step 1 for choosing each ticket's record and the stale-record rule, and in steps 2 and 3 to judge the door and the safety fact.
 
 ## Door: what does it cost to undo after merge?
 
@@ -22,6 +22,10 @@ Evidence for the door is a file in the diff (the down step, the sending code) or
 ## Safety fact
 
 Name the one fact the change is safe because of, and prove it by running real code, per verify's [evidence rules](../../verify/references/evidence-rules.md) ("Blast radius: one safety fact"). Prefer the verify record's fact when the record is current. Write proved with the command and its result, or unproven with why.
+
+## Choosing the verify record
+
+A ticket can have several records (self-check, reruns, `-2`, `-3` suffixes). Use the latest (by its Run time) Mode verification record whose Candidate is the head; a later self-check does not replace it. With none at head, use the latest Mode verification record; it is stale. With only self-checks, use the latest one and label it self-check; it is never passed verification.
 
 ## Stale verify record
 

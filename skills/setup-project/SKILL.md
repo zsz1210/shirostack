@@ -52,7 +52,7 @@ Done when every baseline row has a status, and the baseline header has the date,
 
 ## 5. Draft, approve, write
 
-Draft every output in [references/outputs.md](references/outputs.md), which also holds the managed block format and the status words. Present the drafts, and with them any question that only came up after step 4. Until the user approves them, write nothing. After approval, write or merge each file.
+Draft every output listed in [references/outputs.md](references/outputs.md), which links each format: the managed block, the glossary and ADRs, and the quality baseline with its status words. Present the drafts, and with them any question that only came up after step 4. Until the user approves them, write nothing. After approval, write or merge each file.
 
 Done when the user has approved the drafts and every required output exists.
 

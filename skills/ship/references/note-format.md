@@ -10,7 +10,7 @@ Write one file, `NN-ship-<short sha>.md`, at the Task records location, or in th
 
 ```markdown
 ## Merge risk
-Head: <full sha> · Verify record: <path> (candidate <sha>, current | stale: <commits since>) | no verification record
+Head: <full sha> · Verify records: <per ticket: NN <path> (<verification | self-check>, candidate <short sha>, current | stale)> | NN: no verification record
 
 **Door:** one-way | two-way
 <reason, with file or command evidence; the ticket's planned door, if different>
@@ -21,13 +21,17 @@ Safety fact: <fact> — proved (<command, result>) | unproven (<why>)
 **Rollback:** <how to undo; how to confirm after merge>; lost after rollback: <what> | none
 
 **Before merge:**
-- verify: spec axis <verdict>, standards axis <verdict> | no verification record: run verify first
+- verified: <tickets whose record is current, Mode verification and both axes pass> | none
+- verify NN: <self-check | partial | stale | spec axis <verdict>, standards axis <verdict>> | no verification record: run verify first
+- independent verification outstanding: <tickets with only a self-check: rerun verify in a fresh session> | none
 - not verified: <inconclusive and not-run criteria> | none
 - open must-fix: <list> | none
 - recommend independent-model review (one-way door only)
 ```
 
 - The section is 15 lines at most, counting only non-blank lines; blank lines do not count. Each field has at most 2 sentences. For a stale record, put the changed files on the "not verified" line.
+- Every ticket in the change appears once in the Verify records line. Write one "verify NN" line for each ticket whose record is failing, missing, stale, partial or a self-check; when that would pass 15 lines, group tickets by state on one line ("stale: 02, 05").
+- A self-check is labelled self-check and never counted under "verified".
 - Keep headings and field names in English; write the content in the language of the PR.
 - Put summaries and evidence file paths, not full logs.
 - When the PR has a template, the section goes under the template; never replace the template or the author's description.

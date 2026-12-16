@@ -21,12 +21,12 @@ Scope: <period or version> · Sources: <review / support / crash / analytics / o
 - Reported: <reporter's point, anonymized> · Source: <kind, date> · Version: <version | unknown>
 - Expected: <...> · Observed: <...> · Trigger and frequency: <...>
 - Dedupe: <confident duplicate of ... | possibly related to ... | no match>; regression: yes | no; rejected before: <reason, location> | no
-- Reproduction: <steps; observed; expected; full sha> | not reproduced | insufficient detail | not run (<why>)
+- Reproduction: <steps; observed; expected; full sha> | not reproduced (<steps tried; surface; full sha tested>) | insufficient detail | not run (<why>)
 - Fixed: <version or commit; confirmed | unconfirmed> | no
 - Status: <...> · Reason: <...>
 - Questions for the reporter (needs info only): <specific questions>
 - Reply draft (optional, not sent): <...>
-- Read-back: <after a fix: the same steps, sha and result> | pending
+- Read-back: <after a fix: the same steps, sha and result> | pending | not run (<why>)
 ```
 
 - Every report appears in exactly one item's Reports cell. Severity is "-" for non-bug items; Reproduction is "-" for feature requests and question or feedback items.
@@ -35,4 +35,4 @@ Scope: <period or version> · Sources: <review / support / crash / analytics / o
 - Every reply draft is marked not sent. Never send it.
 - Route "user": the user decides or acts on the item; nothing is sent automatically. Needs-info questions and reply drafts are sent only by the user, manually, if they choose.
 - Read-back: pending: the item has not been fixed yet, or no rerun has repeated its steps after a fix. A rerun fills it with the same steps, the sha and whether the problem is gone.
-- On a rerun, the new record repeats each earlier fixed item with its Read-back filled.
+- On a rerun, the new record repeats each earlier fixed item under its earlier record path and item ID (`<YYYYMMDD>-feedback.md I3`), with its Read-back filled, or "not run (<why>)" when the earlier steps are missing or cannot be repeated.

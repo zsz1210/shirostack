@@ -75,7 +75,7 @@ Workkeel already separates implementation from review, binds evidence to a commi
 | wrong surface, the inconclusive verdict | Borrowed from pstack (verify-this, feature playbook), not common |
 | self-check (the author verifying their own change) | Our own coinage |
 | both axes pass means pass | Our own rule (not a blended conclusion) |
-| "Done when", the `NN-verify-<short sha>.md` file name and format, the Not run section | Our own coinage |
+| "Done when", the `NN-verify-<short sha>-<mode>.md` file name and format, the Not run section | Our own coinage |
 
 ## Risks
 
@@ -87,3 +87,9 @@ Workkeel already separates implementation from review, binds evidence to a commi
 6. The 60-line body budget is tight; move more into references if it grows.
 7. Overlap with the task-coordination tool: it already reviews and binds evidence, so verify may look like an extra layer. The boundary above states the split; the template mapping is confirmed separately.
 8. Sampling: the trials use one project and one kind of task (game features). Use it once more on a different project or kind of task before adjusting the rules.
+
+## Changes after the third-party review (2026-12-17)
+
+- **Self-check never reaches ship as passed (M01).** The overall rule ignored Mode, so a passing self-check read as "ready for ship". Now only a Mode verification run with both axes passing goes to ship; a self-check reply says an independent fresh-session rerun is still needed. This turns risk 4 from a habit into a written rule.
+- **Unique record names (M02).** `NN-verify-<short sha>.md` gave the self-check, the independent rerun and any later rerun at the same commit the same path. The name now carries the mode and a `-2`, `-3` suffix on collision, as feedback and retro records do, and the record has a Run time. ship's [merge-risk.md](../skills/ship/references/merge-risk.md) says which record applies.
+- **Single-axis runs (M05).** Step 1 allowed naming one axis, but the steps and record required both. The other axis is now "not requested": not planned or run, and the run is partial, never ready for ship until that axis runs.

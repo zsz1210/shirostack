@@ -51,3 +51,9 @@ Not borrowed: Matt Pocock's `wayfinder` (a map of decision tickets) belongs to a
 | frontier (tickets that can start now) | Borrowed from Pocock; a graph term, not common in software work |
 | a ticket fits in one fresh context window | Pocock's rule of thumb, not a standard |
 | break down (拆解) as a stage name, "Done when", the `[derived: …]` marker, the `<spec-slug>/index.md` folder layout | Our own coinage |
+
+## Changes after the third-party review (2026-12-17)
+
+- **Single ticket still checked (M03).** Step 2 sent one verifiable unit straight to step 4, skipping step 3, where the ticket is built and checked. Now only slicing and the dependency graph are skipped.
+- **Index for every spec (M03).** Step 1 numbered criteria "in the index only", the reference allowed leaving the index out for one ticket, and steps 5 and 6 needed it. The index is now written for every spec, since it holds the criterion numbers, the coverage table and the Done box.
+- **Reference split (M09).** `ticket-format.md` was 82 lines, over the 40-line reference limit. It is now a short entry file (location rules) linking [ticket-checks.md](../skills/break-down/references/ticket-checks.md), [ticket-index.md](../skills/break-down/references/ticket-index.md) and [ticket-file.md](../skills/break-down/references/ticket-file.md); no rule was dropped.

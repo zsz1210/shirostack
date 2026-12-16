@@ -29,3 +29,7 @@ For human maintainers: this records where the method in [setup-project](../skill
 - **No verification script in v1.** The acceptance checks are shell one-liners for now. Following write-skill step 3, a script is written once the same check is needed a second time.
 - **Templates untouched.** How projects using a task-contract tool map specs and task records onto this config belongs in `docs/templates/`, in a separate change after the trial run.
 - **No project-specific names in the skill.** Tool names, paths and commands come from the project during exploration; the skill only names its own output files.
+
+## Changes after the third-party review (2026-12-17)
+
+- **Reference split (M09).** `outputs.md` was 97 lines, over the 40-line reference limit. It now keeps the output table and general rules and links [managed-block.md](../skills/setup-project/references/managed-block.md), [glossary-adr.md](../skills/setup-project/references/glossary-adr.md) and [quality-baseline.md](../skills/setup-project/references/quality-baseline.md). Templates, markers and status words are unchanged.

@@ -70,3 +70,9 @@ Workkeel assigns each task a risk level (low / standard / high / critical) and r
 3. A stale record lists changes but does not judge them, so the user must read the list.
 4. The 15-line cap may be tight for a PR with several tickets; adjust after the trial.
 5. Sampling: the trial uses this repo and one brownfield project; use it on a different kind of project before adjusting the rules.
+
+## Changes after the third-party review (2026-12-17)
+
+- **Mode in the draft (M01).** The draft had no field for a verify record's Mode, so an author's self-check could read as passed verification. Each record now shows its Mode; a self-check is labelled, never counted under "verified", and the fresh-session verification is listed under Before merge.
+- **Choosing among several records (M02).** verify now keeps one uniquely named record per run. [merge-risk.md](../skills/ship/references/merge-risk.md) picks the latest Mode verification record at head; a later self-check does not replace it.
+- **Several tickets per change (M04).** The steps handled one ticket and one record, so a passing ticket could hide a failing one in the same PR. Step 1 lists every ticket with its records; any ticket whose record is failing, missing, stale, partial or a self-check shows under Before merge, summarized to keep the 15-line limit.

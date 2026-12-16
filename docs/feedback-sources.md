@@ -82,3 +82,8 @@ When a project uses Workkeel, a feedback record can be an input to a later spec 
 3. Dedupe is a judgement; a wrong confident duplicate hides a real report. Every item lists all its reports so the user can split it.
 4. Anonymization depends on the agent spotting personal data; an identifier in an unusual format can slip through. The user should read the record before committing it.
 5. Read-back only happens when someone reruns feedback; a fixed item can stay pending indefinitely.
+
+## Changes after the third-party review (2026-12-17)
+
+- **Repeatable read-back (M07).** A "not reproduced" result kept no steps or commit, so a later read-back could not repeat it. It now records the steps tried, the surface and the full sha tested. Earlier items are named by record path and item ID, and a read-back whose steps are missing is recorded as not run with the reason instead of implying success.
+- **Read-back-only rerun (M07).** Step 1 stopped when no feedback came in, before the read-back step. A rerun with no new feedback but earlier fixed items now continues to the read-back.
