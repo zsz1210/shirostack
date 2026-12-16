@@ -20,6 +20,7 @@ Warnings (exit 0, or exit 1 with --strict):
   - description over the byte budget
   - a denylisted tool name in SKILL.md, root-level .md files, or references/
   - body (after frontmatter) over the line threshold
+  - a .md file under references/ over the reference line threshold
 
 Options (flag, then environment variable, then default):
   --strict                         treat warnings as failures
@@ -27,6 +28,8 @@ Options (flag, then environment variable, then default):
   --max-user-description-bytes N   SKILL_CHECK_MAX_USER_DESCRIPTION_BYTES  none
         budget for skills with disable-model-invocation: true (none = exempt)
   --max-body-lines N               SKILL_CHECK_MAX_BODY_LINES              60
+  --max-reference-lines N          SKILL_CHECK_MAX_REFERENCE_LINES         40
+        line limit for each .md file under references/
   --deny a,b,c                     SKILL_CHECK_DENY                        workkeel
         case-insensitive whole-word tool names; replaces the default list
   -h, --help                       show this help
@@ -41,6 +44,7 @@ function parseArgs(argv, env) {
     maxDescriptionBytes: env.SKILL_CHECK_MAX_DESCRIPTION_BYTES ?? "300",
     maxUserDescriptionBytes: env.SKILL_CHECK_MAX_USER_DESCRIPTION_BYTES ?? "none",
     maxBodyLines: env.SKILL_CHECK_MAX_BODY_LINES ?? "60",
+    maxReferenceLines: env.SKILL_CHECK_MAX_REFERENCE_LINES ?? "40",
     deny: env.SKILL_CHECK_DENY ?? "workkeel",
     paths: [],
     help: false,
@@ -49,6 +53,7 @@ function parseArgs(argv, env) {
     "--max-description-bytes": "maxDescriptionBytes",
     "--max-user-description-bytes": "maxUserDescriptionBytes",
     "--max-body-lines": "maxBodyLines",
+    "--max-reference-lines": "maxReferenceLines",
     "--deny": "deny",
   };
   for (let i = 0; i < argv.length; i++) {
@@ -73,6 +78,7 @@ function parseArgs(argv, env) {
   opts.maxDescriptionBytes = toInt("max description bytes", opts.maxDescriptionBytes, false);
   opts.maxUserDescriptionBytes = toInt("max user description bytes", opts.maxUserDescriptionBytes, true);
   opts.maxBodyLines = toInt("max body lines", opts.maxBodyLines, false);
+  opts.maxReferenceLines = toInt("max reference lines", opts.maxReferenceLines, false);
   opts.deny = String(opts.deny).split(",").map((s) => s.trim()).filter(Boolean);
   return opts;
 }
@@ -319,8 +325,14 @@ function checkSkill(skillDir, opts) {
     if (count > opts.maxBodyLines) warnings.push({ file: skillFile, msg: `body is ${count} lines, over the ${opts.maxBodyLines}-line threshold` });
   }
 
+  const refsDir = join(skillDir, "references") + sep;
   for (const file of skillMarkdownFiles(skillDir)) {
     const content = file === skillFile ? text : readFileSync(file, "utf8");
+    if (file.startsWith(refsDir)) {
+      // Physical lines: wc -l, plus a last line that has no newline.
+      const count = content === "" ? 0 : content.split("\n").length - (content.endsWith("\n") ? 1 : 0);
+      if (count > opts.maxReferenceLines) warnings.push({ file, msg: `reference file is ${count} lines, over the ${opts.maxReferenceLines}-line threshold` });
+    }
     const seen = new Set();
     for (const ref of findReferences(content)) {
       const resolved = resolve(ref.base === "skill" ? skillDir : dirname(file), ref.target);

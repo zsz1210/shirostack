@@ -38,3 +38,7 @@ Reference length: the draft gives a median of about 40 lines for pstack's non-pr
 ## Source check
 
 Checked against local copies of: Matt Pocock's `writing-for-agents/SKILL.md`, `SKILL-MECHANICS.md`, `check-frontmatter.mjs`, ADR 0001, and pstack's "Authoring or modifying a skill" section. Marked [Not checked]: `SCOPE.md`, `invocation.md`, pstack's principle skills, `technical-writing`, the eval playbook, and the length figures. These files were not in that material.
+
+## Changes after the third-party review (2026-12-17)
+
+- **Reference line check (M09).** Two references had grown past 40 lines without the checker noticing. `check-skill.mjs` now warns on any `.md` file under `references/` over 40 lines (`--max-reference-lines`, `SKILL_CHECK_MAX_REFERENCE_LINES`), like the body threshold, so `--strict` fails. This follows rule 12: a rule written twice becomes a check.

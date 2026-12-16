@@ -285,3 +285,26 @@ test("body threshold: 60 lines passes, 61 warns", () => {
   assertPass(["--strict", makeSkill("clean", fm() + body(60))]);
   assert.match(assertWarn([makeSkill("clean", fm() + body(61))]).out, /body is 61 lines, over the 60-line threshold/);
 });
+
+const refLines = (n) => Array.from({ length: n }, (_, i) => `Line ${i + 1}.`).join("\n") + "\n";
+const withReference = (n) => makeSkill("clean", fm() + "Read [guide](references/guide.md).", { "references/guide.md": refLines(n) });
+
+test("reference threshold: 40 lines passes, 41 warns and fails under --strict", () => {
+  assertPass(["--strict", withReference(40)]);
+  const over = withReference(41);
+  assert.match(assertWarn([over]).out, /references\/guide\.md: reference file is 41 lines, over the 40-line threshold/);
+  const strict = check(["--strict", over]);
+  assert.equal(strict.code, 1, strict.out);
+  assert.match(strict.out, /\(strict\)\. FAILED/);
+  // Only files under references/ count; a long root-level .md file does not.
+  assertPass(["--strict", makeSkill("clean", fm() + "Body.", { "notes.md": refLines(41) })]);
+});
+
+test("reference threshold is configurable by flag and env; flag beats env", () => {
+  const dir = withReference(41);
+  assertPass(["--strict", "--max-reference-lines", "41", dir]);
+  assertPass(["--strict", dir], { SKILL_CHECK_MAX_REFERENCE_LINES: "41" });
+  assert.match(assertWarn(["--max-reference-lines=10", dir]).out, /41 lines, over the 10-line threshold/);
+  assert.match(check(["--max-reference-lines", "40", dir], { SKILL_CHECK_MAX_REFERENCE_LINES: "100" }).out, /over the 40-line threshold/);
+  assert.equal(check(["--max-reference-lines", "abc", dir]).code, 2);
+});

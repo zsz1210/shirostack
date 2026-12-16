@@ -78,3 +78,8 @@ When a project uses Workkeel, its rework, failure and review records can be retr
 3. Follow-up only happens when someone reruns retro; an adopted rule can go unreviewed past its review date.
 4. A minimal proof in a throwaway worktree depends on the project's checks being safe to run; many proposals may stay unproven.
 5. The "about a third" threshold for a record-keeping finding is a guide, not measured; adjust after the trials.
+
+## Changes after the third-party review (2026-12-17)
+
+- **Guardrail check without a class (M08).** With no repeated class, step 3 jumped to step 6 and skipped step 4's guardrail inspection, which the Guardrails line and the "no guardrail is a finding" rule need. The guardrail check now always runs; only the class-specific fix level and the proposals are skipped.
+- **Link target.** The proposal format now links break-down's [ticket-file.md](../skills/break-down/references/ticket-file.md), after `ticket-format.md` was split for the 40-line reference limit.

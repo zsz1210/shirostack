@@ -29,19 +29,19 @@ Done when every incident has a number, a source and a root cause or "reason not 
 
 ## 3. Group into mistake classes
 
-Incidents with the same root cause from two or more different attempts form a class, C1, C2, .... List the rest as one-offs. List a single severe incident as a severe one-off and suggest the user act on it early; it is not a class. When record gaps are many, add one finding with owner "record-keeping". When no class forms, write the one-offs and "no repeated class", and go to step 6.
+Incidents with the same root cause from two or more different attempts form a class, C1, C2, .... List the rest as one-offs. List a single severe incident as a severe one-off and suggest the user act on it early; it is not a class. When record gaps are many, add one finding with owner "record-keeping". When no class forms, write the one-offs and "no repeated class"; still do step 4's guardrail check, then skip to step 6.
 
 Done when every incident appears exactly once in a class, the one-offs or the severe one-offs, and every class has incidents from at least two different attempts.
 
 ## 4. Check guardrails and pick the fix level
 
-First read the project's existing checks, lint, types, tests, hooks and CI. When an existing check is unwired, switched off or silently broken, the fix is to wire it up. For each class, decide mechanical or judgement call, give one owner (the project's code or tests, the process that runs the work, or a skill), and pick the highest fix level that works.
+First read the project's existing checks, lint, types, tests, hooks and CI, even when no class formed, and fill the Guardrails line; a repo with no guardrail is itself a finding. When an existing check is unwired, switched off or silently broken, the fix is to wire it up. With no class, stop this step here. For each class, decide mechanical or judgement call, give one owner (the project's code or tests, the process that runs the work, or a skill), and pick the highest fix level that works.
 
-Done when every class has mechanical or judgement call, one owner, one fix level with why the level above does not work, and the state of the existing guardrails is recorded.
+Done when the Guardrails line records the existing guardrails (or "none" as a finding), and every class, if any, has mechanical or judgement call, one owner, and one fix level with why the level above does not work.
 
 ## 5. Draft the proposals
 
-Per class, most frequent first, write one draft fix task or spec draft inside the record, in the format of break-down's [ticket format](../break-down/references/ticket-format.md): what to change, expected write paths, and an acceptance check that goes red on a named past incident's commit and green after the fix. Add likely false positives and a review date. Mark a proposal "grill first" when its approach still needs a decision. You may try a minimal check in a throwaway worktree outside the project, never committed; if not tried, write unproven.
+Per class, most frequent first, write one draft fix task or spec draft inside the record, in the format of break-down's [ticket file](../break-down/references/ticket-file.md): what to change, expected write paths, and an acceptance check that goes red on a named past incident's commit and green after the fix. Add likely false positives and a review date. Mark a proposal "grill first" when its approach still needs a decision. You may try a minimal check in a throwaway worktree outside the project, never committed; if not tried, write unproven.
 
 Done when every class has one draft with a past incident and commit, red and green acceptance, false positives and a review date, and nothing was committed.
 
