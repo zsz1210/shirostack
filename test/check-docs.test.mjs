@@ -16,23 +16,35 @@ const run = (args) => {
 };
 const errors = (out) => out.split("\n").filter((l) => l.startsWith("error:"));
 
-test("green: gate row, baseline rows, header and statuses match the gate", () => {
-  const r = run([fixture("green")]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /OK$/m);
-});
+for (const [name, what] of [
+  ["green", "gate row, baseline rows, header and statuses match the gate"],
+  ["green-npm-flags", "`npm run --silent lint` is the script lint, not a step named --silent"],
+]) {
+  test(`${name}: ${what}`, () => {
+    const r = run([fixture(name)]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /OK$/m);
+  });
+}
 
 const redCases = [
-  ["red-gate-row", /AGENTS\.md:12: Commands row "gate" does not name gate step `check:docs`/],
-  ["red-baseline-row", /docs\/quality-baseline\.md: no row whose Command runs gate step `typecheck`/],
-  ["red-header", /docs\/quality-baseline\.md:3: header is "Date: 2026-12-17 · Commit: c03de76 \+ ticket 07/],
-  ["red-test-count", /docs\/quality-baseline\.md:10: row "Unit tests": Status "pass \(162 tests, 4 files\)" stores a test count/],
+  ["red-gate-row", 1, /AGENTS\.md:10: Commands row "gate" does not name gate step `check:docs`/],
+  ["red-baseline-row", 1, /docs\/quality-baseline\.md: no row whose Command runs gate step `typecheck`/],
+  ["red-baseline-test-dot-e2e", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
+  ["red-baseline-build-args", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
+  ["red-unsupported-gate-syntax", 2, /step `tsc --noEmit` is not an npm, pnpm, yarn or bun script invocation; unsupported/],
+  ["red-gate-boolean", 1, /package\.json scripts\.check is a boolean, not a string/],
+  ["red-header", 1, /docs\/quality-baseline\.md:3: header is "Date: 2026-12-17 · Commit: c03de76 \+ ticket 07/],
+  ["red-header-blank-dirty", 1, /docs\/quality-baseline\.md:3: header is .*Working tree: dirty: {3}·/],
+  ["red-test-count", 1, /:10: row "Unit tests": Status "pass \(162 tests, 4 files\)" stores a test count/],
+  ["red-test-ratio", 1, /:10: row "Unit tests": Status "pass \(162\/162\)" stores a test count/],
+  ["red-status-word", 1, /:10: row "Unit tests": Status "passing" must be pass, fail, skip, not run, missing or planned/],
 ];
-for (const [name, pattern] of redCases) {
+for (const [name, count, pattern] of redCases) {
   test(`${name}: exits 1 and names the file and row`, () => {
     const r = run([fixture(name)]);
     assert.equal(r.code, 1, r.out);
-    assert.equal(errors(r.out).length, 1, r.out);
+    assert.equal(errors(r.out).length, count, r.out);
     assert.match(r.out, pattern);
   });
 }
@@ -41,7 +53,7 @@ test("unknown option is a usage error", () => {
   assert.equal(run(["--nope"]).code, 2);
 });
 
-// --rev reads committed files through git show and ignores the working tree.
+// --rev resolves the revision once and reads committed files, ignoring the working tree.
 const tmp = mkdtempSync(join(tmpdir(), "check-docs-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 test("--rev reads the committed docs, not the working tree", () => {
@@ -54,5 +66,6 @@ test("--rev reads the committed docs, not the working tree", () => {
   assert.equal(run([tmp]).code, 1);
   const r = run([tmp, "--rev", "HEAD"]);
   assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /HEAD \([0-9a-f]{12}\)/);
   assert.equal(run([tmp, "--rev", "no-such-rev"]).code, 2);
 });

@@ -5,6 +5,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test.e2e": "playwright test",
+    "build": "vite build",
     "check:docs": "node scripts/check-docs.mjs .",
     "check": "npm run check:docs && npm run typecheck && npm run lint && npm test"
   }

@@ -8,7 +8,7 @@ Mode: verification · Run: 2026-12-17 01:00 · Axes: both · Worktree clean at s
 | --- | --- | --- | --- |
 | A1 | run | pass | ok |
 
-## Stored state: save slot
+## Stored state: save slot in local storage
 | Path | Check | Result |
 | --- | --- | --- |
 | prior state survives | probe P1 | pass |
@@ -32,4 +32,5 @@ none
 
 ## Not run
 none
+
 Overall: ready for ship

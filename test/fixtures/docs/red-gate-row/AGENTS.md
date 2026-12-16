@@ -1,10 +1,8 @@
 <!-- shirostack:setup-project:begin -->
 ## Project
-
 A demo project.
 
 ### Commands
-
 | Purpose | Command | What it proves |
 | --- | --- | --- |
 | lint | `npm run lint` | ESLint reports no errors. |
@@ -13,7 +11,4 @@ A demo project.
 
 ### Quality baseline
 docs/quality-baseline.md
-
-### Task records
-docs/tasks/: one subfolder per spec (index and tickets), and dated records (feedback, retro) directly in it
 <!-- shirostack:setup-project:end -->

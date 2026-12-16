@@ -85,3 +85,8 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 - **Independent-model review state (C2).** "recommend independent-model review" became a status: recorded, waived by the user, outstanding (stored data: not ready to merge), or recommended, per verify's [stored-state.md](../skills/verify/references/stored-state.md).
 - **Preflight pointer (C3).** ship runs checks under verify's safe-check rule, so it also runs verify's permission preflight first.
 - **Hand-back and Done (C6; E30).** ship listed the two open must-fix findings correctly, yet the ticket was ticked and merged. The hand-back now says a ticket whose note lists an open must-fix may be ticked only with a `User decision:` line, per break-down's Done rule; verify's [check-records.mjs](../skills/verify/scripts/check-records.mjs) enforces it.
+
+## Changes after the independent review of the retro fixes (2026-12-17)
+
+- **Tickets field.** A note named by PR number (`42-ship-…`) escaped the record check, which matched notes by the `NN-` file name. The Head line now carries `Tickets: <NN, NN>`, the note lives in the spec folder of its tickets, and the check reads that field (file name as fallback).
+- **"verified" means Overall ready for ship**, not just two passing axes, so a one-way stored-data ticket with its independent review outstanding is not listed as verified.

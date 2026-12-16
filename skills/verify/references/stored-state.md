@@ -15,7 +15,7 @@ A path that loses data is a fail on the criterion it touches, with the loss name
 
 ## Record rows
 
-Under `## Stored state: <what is stored>`, write one table row per path, first cell exactly as named above: `prior state survives`, `fail then retry`, `failed read then write`, `second writer`. When the change writes no stored state, write `## Stored state: none` and no table.
+Under `## Stored state: <what is stored>`, write a `Path | Check | Result` table with exactly one row per path, Path exactly as named: `prior state survives`, `fail then retry`, `failed read then write`, `second writer`. Check names what you ran; Result starts with pass, fail, inconclusive or not run. Ready for ship needs all four to pass. When the change writes no stored state, write `## Stored state: none` and no table.
 
 ## Independent-model review (one-way door)
 
@@ -26,7 +26,8 @@ Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer:
 Independent review waived: <YYYY-MM-DD> <user>: <reason>
 ```
 
-- The reviewer's model family differs from both the implementer's and the verifier's. The review reads the diff at the candidate sha; its report is a file you can link.
-- Only the user may waive it. A delegate never signs the waiver line.
+- Every field of the review line is required, Report included. The reviewer's model family differs from both the implementer's and the verifier's. The review reads the diff at the candidate sha.
+- Only the user may waive it: `<user>` is exactly the name on the AGENTS.md `Decision owner:` line. A delegate never signs a waiver.
+- Write one of the two lines, never both.
 - Ask the user for the report or the waiver in step 2's round. With neither when you write the record, Overall is "independent review outstanding".
 - A review that lists must-fix makes Overall "back to the executor", with those findings under Findings.

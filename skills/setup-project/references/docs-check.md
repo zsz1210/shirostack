@@ -4,12 +4,13 @@ Read this in step 3 to propose it, and in step 5 to add it. It keeps the docs th
 
 ## What it checks
 
-[check-docs.mjs](../scripts/check-docs.mjs) (dependency-free node; `--help` lists its options) reads the gate command from the AGENTS.md Commands row whose Purpose is `gate`, resolves it to a `package.json` script, and fails when:
+[check-docs.mjs](../scripts/check-docs.mjs) (dependency-free node; `--help` lists its options) reads the gate command from the AGENTS.md Commands row whose Purpose is `gate`, resolves it to a `package.json` script, splits it on `&&` into steps, and fails when:
 
-1. The gate row does not name every gate step by its script name.
-2. The quality baseline has no row whose Command runs a gate step.
+1. The gate row does not name every gate step by its exact script name.
+2. The quality baseline has no row whose Command runs a gate step (exact script name).
 3. The baseline header is not `Date: <YYYY-MM-DD> · Commit: <sha> · Working tree: <clean | dirty: what>` (more ` · ` fields may follow).
-4. A baseline Status cell stores a test count.
+4. A baseline Status is not a status word with an optional ` (<note>)` or `: <reason>`, or stores a test count.
+5. A gate step is not a supported invocation: `npm run [flags] <script>`, `npm test`, `pnpm`/`yarn [run] [flags] <script>`, `bun run <script>`. Other shell syntax is reported as unsupported.
 
 Each message names the file, the line or row, and what to write.
 

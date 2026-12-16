@@ -8,7 +8,7 @@ Mode: verification · Run: 2026-12-17 01:00 · Axes: both · Worktree clean at s
 | --- | --- | --- | --- |
 | A1 | run | pass | ok |
 
-## Stored state: save slot
+## Stored state: save slot in local storage
 | Path | Check | Result |
 | --- | --- | --- |
 | prior state survives | probe P1 | pass |
@@ -18,7 +18,7 @@ Mode: verification · Run: 2026-12-17 01:00 · Axes: both · Worktree clean at s
 
 ## Scope
 none; door/blast radius: proved
-Independent review: 2026-12-17 · Reviewer: opus (claude) · Implementer: claude · Verifier: claude · Must-fix: none · Report: reviews/02.txt
+Independent review: 2026-12-17 · Reviewer: opus (claude) · Implementer: claude · Verifier: claude · Must-fix: none · Report: reviews/01.txt
 
 ## Standards axis: pass
 | Baseline check | Baseline status | Candidate | Verdict |
@@ -32,4 +32,5 @@ none
 
 ## Not run
 none
+
 Overall: ready for ship

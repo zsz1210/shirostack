@@ -1,4 +1,5 @@
 // Tests for skills/verify/scripts/check-records.mjs. Run: node --test test/check-records.test.mjs
+// Fixtures: test/fixtures/records/<case>/ is a project root (AGENTS.md + tasks/demo/).
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -16,35 +17,59 @@ const run = (args) => {
 };
 const errors = (out) => out.split("\n").filter((l) => l.startsWith("error:"));
 
-test("green: spec questions carried, stored-state rows, review line, delegated decision (folder from the AGENTS.md pointer)", () => {
+test("green: carried spec question, one-way stored data with review, PR-numbered clean ship note, delegated and owner decisions (folder from AGENTS.md)", () => {
   const r = run([fixture("green")]);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /under tasks: .*OK$/m);
 });
 
-test("green: one-way stored-data ticket ticked with the user's waiver", () => {
-  const r = run([fixture("green-review-waived"), "--records", "tasks/demo"]);
-  assert.equal(r.code, 0, r.out);
-});
+const greenCases = [
+  ["green-review-waived", "one-way stored-data ticket ticked with the Decision owner's waiver"],
+  ["green-review-found-must-fix", "a review with must-fix, Overall back to the executor and no tick"],
+  ["green-rerun-later-wins", "a passing -2 rerun in the same minute wins over a failing original"],
+];
+for (const [name, what] of greenCases) {
+  test(`${name}: ${what}`, () => {
+    const r = run([fixture(name), "--records", "tasks/demo"]);
+    assert.equal(r.code, 0, r.out);
+  });
+}
 
-test("green: a review that found must-fix, with Overall back to the executor and no tick, is not an error", () => {
-  const r = run([fixture("green-review-found-must-fix"), "--records", "tasks/demo"]);
-  assert.equal(r.code, 0, r.out);
-});
-
+// [fixture, expected error count, pattern]
 const redCases = [
-  // C1
+  // C1 spec questions
   ["red-no-spec-questions", 1, /01-verify-abc1234-verification\.md: no `## Spec questions` section/],
   ["red-spec-question-not-in-index", 1, /index\.md:13: Open spec questions has no row for 01-verify-abc1234-verification\.md SQ1/],
-  // C2
-  ["red-stored-rows-missing", 2, /Stored state has no row for required path "failed read then write"/],
+  ["red-sq-duplicate-id", 1, /Spec questions id SQ1 is used twice/],
+  ["red-sq-empty-text", 1, /row 01-verify-abc1234-verification\.md SQ1 has an empty Text cell/],
+  ["red-sq-decided-no-where", 1, /status "decided" must be open, sent to grill or decided \(<where>\)/],
+  // C2 stored state and independent review (must-fix 3)
+  ["red-stored-rows-missing", 3, /Stored state has no row named exactly "failed read then write"/],
+  ["red-stored-path-fail", 2, /Overall says ready for ship, but stored-state path "second writer" is fail/],
+  ["red-stored-path-empty", 3, /Stored state row "failed read then write" needs a check and a result/],
   ["red-no-independent-review", 1, /Overall says ready for ship, but one-way door that changes stored data, with no `Independent review:`/],
-  ["red-review-same-family", 1, /independent reviewer's family \(claude\) is the implementer's or the verifier's/],
-  ["red-waiver-by-delegate", 1, /only the user may waive the independent review/],
-  // C6
-  ["red-tick-not-ready", 1, /index\.md:7: row 01 is ticked, but its latest verify record .* is not ready for ship \(spec axis inconclusive/],
-  ["red-tick-open-must-fix", 1, /index\.md:7: row 01 is ticked, but ship note 01-ship-abc1234\.md lists an open must-fix/],
-  ["red-delegate-not-authorized", 1, /AGENTS\.md has no `Decision delegate: coordinator` line/],
+  ["red-review-same-family", 2, /independent reviewer's family \(claude\) is the implementer's or the verifier's/],
+  ["red-review-no-report", 3, /review line is incomplete \(missing report\)/],
+  ["red-review-and-waiver", 3, /has both an `Independent review:` and an `Independent review waived:` line/],
+  // Identity (must-fix 2)
+  ["red-waiver-by-delegate", 2, /the waiver is signed by "coordinator \(delegated by alice, AGENTS\.md\)", not by the Decision owner "alice"/],
+  ["red-waiver-by-delegate-plain", 3, /the waiver is signed by "coordinator", not by the Decision owner "alice"/],
+  ["red-decision-delegate-no-marker", 1, /"coordinator" is a delegate and must sign as `coordinator \(delegated by alice, AGENTS\.md\)`/],
+  ["red-decision-unlisted", 1, /"bob" is neither the Decision owner nor a listed delegate/],
+  ["red-delegate-not-authorized", 1, /"coordinator" has no `Decision delegate: coordinator: <scope>` line/],
+  ["red-delegate-prefix-name", 1, /"coordinator" has no `Decision delegate: coordinator: <scope>` line/],
+  ["red-no-decision-owner", 1, /AGENTS\.md has no `Decision owner: <name>` line; add it/],
+  // Done rule (must-fix 1, 4, 5)
+  ["red-tick-not-ready", 1, /row 01 is ticked, but its latest verify record .* is not ready for ship \(spec axis inconclusive/],
+  ["red-tick-overall-not-ready", 1, /row 01 is ticked, but .* not ready for ship \(Overall is "back to the executor"\)/],
+  ["red-tick-open-must-fix", 1, /row 01 is ticked, but ship note 01-ship-abc1234\.md lists an open must-fix/],
+  ["red-ship-note-pr-numbered", 1, /row 01 is ticked, but ship note 42-ship-abc1234\.md lists an open must-fix/],
+  ["red-rerun-same-minute", 1, /latest verify record 01-verify-abc1234-verification-2\.md is not ready for ship \(spec axis fail/],
+  ["red-run-missing", 2, /no valid `Run: <YYYY-MM-DD HH:MM>`/],
+  ["red-rerun-ambiguous", 1, /latest verify record is ambiguous/],
+  // Index schema
+  ["red-index-no-hash-column", 1, /index\.md:5: tickets table lacks column\(s\) #/],
+  ["red-index-short-row", 1, /index\.md:7: row has 1 cells, its table header has 5/],
 ];
 for (const [name, count, pattern] of redCases) {
   test(`${name}: exits 1 with a file and row message`, () => {
@@ -55,11 +80,15 @@ for (const [name, count, pattern] of redCases) {
   });
 }
 
-test("missing folder is a usage error", () => {
+test("usage errors: missing folder, a file as folder, unknown option", () => {
   assert.equal(run([fixture("green"), "--records", "nope"]).code, 2);
+  const r = run([fixture("green"), "--records", "AGENTS.md"]);
+  assert.equal(r.code, 2);
+  assert.match(r.out, /AGENTS\.md is not a folder/);
+  assert.equal(run(["--nope"]).code, 2);
 });
 
-// --rev reads committed records through git show and ignores the working tree.
+// --rev resolves the revision once and reads committed records, not the working tree.
 const tmp = mkdtempSync(join(tmpdir(), "check-records-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 test("--rev reads the committed records, not the working tree", () => {
@@ -73,4 +102,6 @@ test("--rev reads the committed records, not the working tree", () => {
   const r = run([tmp, "--rev", "HEAD", "--records", "tasks/demo"]);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /row 01 is ticked/);
+  assert.match(r.out, /at HEAD \([0-9a-f]{12}\)/);
+  assert.equal(run([tmp, "--rev", "no-such-rev", "--records", "tasks/demo"]).code, 2);
 });

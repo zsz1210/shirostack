@@ -4,13 +4,13 @@ Read this in step 5.
 
 ## Location and file name
 
-Write one file, `NN-ship-<short sha>.md`, at the Task records location, or in the scratch folder the user names. `NN` is the ticket number or the PR number. If there is no Task records location and the user named nothing, ask once in the first round. If the project requires records to be created through a tool, hand the content to that tool instead of writing the file. Never paste the draft into the PR.
+Write one file, `NN-ship-<short sha>.md`, in the spec folder of its tickets under the Task records location, or in the scratch folder the user names. `NN` is the ticket number or the PR number; the Head line's `Tickets:` field lists every ticket number in the change, so the record check finds the note either way. If there is no Task records location and the user named nothing, ask once in the first round. If the project requires records to be created through a tool, hand the content to that tool instead of writing the file. Never paste the draft into the PR.
 
 ## Format
 
 ```markdown
 ## Merge risk
-Head: <full sha> · Verify records: <per ticket: NN <path> (<verification | self-check>, candidate <short sha>, current | stale)> | NN: no verification record
+Head: <full sha> · Tickets: <NN, NN> · Verify records: <per ticket: NN <path> (<verification | self-check>, candidate <short sha>, current | stale)> | NN: no verification record
 
 **Door:** one-way | two-way
 <reason, with file or command evidence; the ticket's planned door, if different>
@@ -21,7 +21,7 @@ Safety fact: <fact> — proved (<command, result>) | unproven (<why>)
 **Rollback:** <how to undo; how to confirm after merge>; lost after rollback: <what> | none
 
 **Before merge:**
-- verified: <tickets whose record is current, Mode verification and both axes pass> | none
+- verified: <tickets whose record is current, Mode verification, with Overall "ready for ship"> | none
 - verify NN: <self-check | partial | stale | spec axis <verdict>, standards axis <verdict>> | no verification record: run verify first
 - independent verification outstanding: <tickets with only a self-check: rerun verify in a fresh session> | none
 - not verified: <inconclusive and not-run criteria> | none

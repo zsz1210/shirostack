@@ -3,4 +3,6 @@
 ### Task records
 tasks/: one subfolder per spec
 
-Decision delegate: coordinator: accept inconclusive manual checks
+### Decisions
+Decision owner: alice
+Decision delegate: coordinator: close inconclusive checks with its own recorded runs

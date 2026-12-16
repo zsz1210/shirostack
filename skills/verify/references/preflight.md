@@ -22,4 +22,6 @@ Record each as allowed or refused, with the refusal text.
 
 ## Read-only run
 
-When the runner may only read (every write, worktree and server operation is refused, or the user asks for a read-only review), do not stop. Write `Runner: read-only run` in the record header, plan only checks that read (reading code and tests, `git show`, `git diff`), and mark the rest not run with the reason "read-only run". If the runner cannot write the record file either, put the record's full text in the reply for the user to save.
+When the runner may only read (every write, worktree and server operation is refused, or the user asks for a read-only review), do not stop. Write `Runner: read-only run` in the record header, plan only checks that read (reading code and tests, `git show`, `git diff`), and mark the rest not run with the reason "read-only run".
+
+A read-only run is exempt from three things the steps otherwise require: the clean worktree (read the candidate through git), writing the record file, and running the record check. Instead, the reply holds the full record text and says it is neither saved nor checked; whoever saves it runs the record check then.

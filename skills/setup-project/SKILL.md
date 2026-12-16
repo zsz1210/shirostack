@@ -10,7 +10,7 @@ Write the project config that later skills read: where specs, the glossary, ADRs
 
 - Never overwrite an existing file. Merge into it.
 - Never edit inside another tool's marked block. Put this skill's block beside it.
-- On a rerun, redo explore, checks and drafts, but update only this skill's managed block and the quality baseline. A rerun is the verification.
+- On a rerun, redo explore, checks and drafts, but update only this skill's managed block and the quality baseline, plus the docs check (script copy and gate step) when the user approves adding it in that run. A rerun is the verification.
 - Do not install tools or add tests, lint, hooks or CI. Record each missing check as a gap. The one exception is the docs check in [references/docs-check.md](references/docs-check.md), added only after the user approves it.
 - Do not move or rewrite existing project docs, process docs or coding conventions. Point to them.
 
