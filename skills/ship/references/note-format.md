@@ -26,7 +26,8 @@ Safety fact: <fact> — proved (<command, result>) | unproven (<why>)
 - independent verification outstanding: <tickets with only a self-check: rerun verify in a fresh session> | none
 - not verified: <inconclusive and not-run criteria> | none
 - open must-fix: <list> | none
-- recommend independent-model review (one-way door only)
+- open spec questions: <record SQn, short text> | none
+- independent-model review (one-way door only): recorded (<record>) | waived by the user (<record>) | outstanding: not ready to merge | recommended
 ```
 
 - The section is 15 lines at most, counting only non-blank lines; blank lines do not count. Each field has at most 2 sentences. For a stale record, put the changed files on the "not verified" line.

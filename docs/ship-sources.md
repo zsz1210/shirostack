@@ -76,3 +76,12 @@ Workkeel assigns each task a risk level (low / standard / high / critical) and r
 - **Mode in the draft (M01).** The draft had no field for a verify record's Mode, so an author's self-check could read as passed verification. Each record now shows its Mode; a self-check is labelled, never counted under "verified", and the fresh-session verification is listed under Before merge.
 - **Choosing among several records (M02).** verify now keeps one uniquely named record per run. [merge-risk.md](../skills/ship/references/merge-risk.md) picks the latest Mode verification record at head; a later self-check does not replace it.
 - **Several tickets per change (M04).** The steps handled one ticket and one record, so a passing ticket could hide a failing one in the same PR. Step 1 lists every ticket with its records; any ticket whose record is failing, missing, stale, partial or a self-check shows under Before merge, summarized to keep the 15-line limit.
+
+## Changes after the bead-sort trial retro (2026-12-17, user decision)
+
+Source: the retrospective of the shirostack end-to-end trial on a small web game (`20261217-retro.md` in the trial's task folder). Event ids are that retro's.
+
+- **Open spec questions under Before merge (C1).** Spec gaps verify found never reached the person merging. The draft now lists the open rows of the index's Open spec questions table. With this line the template is exactly 15 non-blank lines with one "verify NN" line; with more tickets, group them by state as before.
+- **Independent-model review state (C2).** "recommend independent-model review" became a status: recorded, waived by the user, outstanding (stored data: not ready to merge), or recommended, per verify's [stored-state.md](../skills/verify/references/stored-state.md).
+- **Preflight pointer (C3).** ship runs checks under verify's safe-check rule, so it also runs verify's permission preflight first.
+- **Hand-back and Done (C6; E30).** ship listed the two open must-fix findings correctly, yet the ticket was ticked and merged. The hand-back now says a ticket whose note lists an open must-fix may be ticked only with a `User decision:` line, per break-down's Done rule; verify's [check-records.mjs](../skills/verify/scripts/check-records.mjs) enforces it.

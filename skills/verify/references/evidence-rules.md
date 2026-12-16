@@ -31,10 +31,6 @@ Break the behaviour for real, once per qualifying criterion, only when the ticke
 
 Name the one fact the change is safe because of (for example, "no caller passes null here", "the migration is reversible"). Prove it by running real code: a query, a script, a test on real data. If you cannot run it, write the fact as unproven. Listing callers with grep is not a proof.
 
-## Existing state and retry
+## Stored state
 
-Required for every change that writes existing state (a stored balance, bag, saved record, counter):
-
-- Start from prior state, for example an existing bag balance, run the write, and confirm the prior state survives instead of being overwritten, reset or zeroed.
-- Run the fail-then-retry path: a failed first attempt, then a successful retry. The final stored state and the shown result must match one clean success.
-- Check these on the surface where the state is stored or shown. If that surface cannot be driven, mark the criterion inconclusive and say which path was not checked.
+Every change that writes stored state (a saved record, balance, counter, local storage, migration) has four required paths and, for a one-way door, an independent-model review: read [stored-state.md](stored-state.md).

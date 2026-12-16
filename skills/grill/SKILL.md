@@ -53,9 +53,9 @@ Done when the user has confirmed your restatement, or the "no" and its reason ar
 
 ## 5. Draft the spec
 
-Fill the draft with the settled answers, in the project's spec format. Leave unsettled fields unset instead of guessing, and list them under open questions. Present the draft to the user. Until the user approves the draft, do not write the spec file or create any task. After approval, write the spec where the project says specs go.
+Fill the draft with the settled answers, in the project's spec format. Leave unsettled fields unset instead of guessing, and list them under open questions. Present the draft to the user. Until the user approves the draft, do not write the spec file or create any task. After approval, write the spec where the project says specs go, with its status set to `approved` (or the word the project's spec format uses for an approved spec).
 
-Done when the user has approved the draft and the spec exists at the project's spec location.
+Done when the user has approved the draft and the spec exists at the project's spec location with an approved status.
 
 ## 6. Record what was settled
 

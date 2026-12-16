@@ -1,0 +1,11 @@
+{
+  "name": "demo",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check:docs": "node scripts/check-docs.mjs .",
+    "check": "npm run check:docs && npm run typecheck && npm run lint && npm test"
+  }
+}

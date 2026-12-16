@@ -15,7 +15,7 @@ Read this in step 5. When `AGENTS.md` does not exist, create it with only this b
 | build | ... | ... |
 | lint | ... | ... |
 | test | ... | ... |
-| gate | ... | ... |
+| gate | ... | Runs <every step, by script name, in order>; all must pass. |
 
 ### Specs
 <location, and the spec format or a pointer to it>
@@ -30,11 +30,11 @@ GLOSSARY.md
 docs/quality-baseline.md
 
 ### Task records
-<location, or "none">
+<folder, or "none">: one subfolder per spec (index and tickets), and dated records (feedback, retro) directly in it
 
 ### Conventions
 <location of the project's existing coding conventions, or "none">
 
-When you add or remove a check, update the quality baseline in the same change.
+When you add or remove a gate step, update in the same change the gate row above and the quality baseline: one row per step, no test counts, header `Date: <YYYY-MM-DD> · Commit: <sha> · Working tree: <clean | dirty: what>` (for uncommitted changes, the base sha and `dirty: <what>`).
 <!-- shirostack:setup-project:end -->
 ```

@@ -1,0 +1,25 @@
+# Docs check
+
+Read this in step 3 to propose it, and in step 5 to add it. It keeps the docs that describe the gate in step with the gate.
+
+## What it checks
+
+[check-docs.mjs](../scripts/check-docs.mjs) (dependency-free node; `--help` lists its options) reads the gate command from the AGENTS.md Commands row whose Purpose is `gate`, resolves it to a `package.json` script, and fails when:
+
+1. The gate row does not name every gate step by its script name.
+2. The quality baseline has no row whose Command runs a gate step.
+3. The baseline header is not `Date: <YYYY-MM-DD> · Commit: <sha> · Working tree: <clean | dirty: what>` (more ` · ` fields may follow).
+4. A baseline Status cell stores a test count.
+
+Each message names the file, the line or row, and what to write.
+
+## Proposing it
+
+- Ask in step 3's round: "Copy the docs check into the project and run it as a gate step?" Recommend yes. It is the one check this skill adds; every other missing check stays a gap.
+- When the project's gate is not a `package.json` script, say so, record the docs check as a gap, and do not add it.
+
+## Adding it, after approval
+
+- Copy the script to where the project keeps its scripts (for example `scripts/check-docs.mjs`), add a script that runs it on the repo root (for example `check:docs`), and add that script as a step of the gate. Name the new step in the gate row and give it a baseline row.
+- Greenfield: copy the script now; the ticket that creates the gate adds the step.
+- Run it once after writing the outputs. Done only when it exits 0, or, in greenfield, when every failure it reports is that the gate does not exist yet.

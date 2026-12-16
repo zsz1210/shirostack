@@ -1,0 +1,32 @@
+# Stored state
+
+Read this in step 2 when the change writes stored state (a saved record, balance, counter, local storage, a file, a migration), and again in steps 4 and 6.
+
+## Required paths
+
+Plan and run all four for every change that writes stored state. Run each on the surface where the state is stored or shown. If that surface cannot be driven, the criterion is inconclusive; name the path not checked.
+
+1. Prior state survives: start from existing stored data, run the write, and confirm the prior data is kept, not overwritten, reset or zeroed.
+2. Fail then retry: a failed first attempt, then a successful retry. The final stored state and the shown result match one clean success.
+3. Failed read then write: make the read of existing data fail (throw, unreadable, unavailable), then trigger a write. The unread stored value must be unchanged.
+4. Second writer: two instances on one store (two tabs, processes or clients). The second one writes between the first one's read and its write. Nothing the spec promises may be lost. When the store has a single writer by design (a lock, a queue), prove that fact by a run instead.
+
+A path that loses data is a fail on the criterion it touches, with the loss named; without a criterion to hang it on, it is a must-fix finding in scope.
+
+## Record rows
+
+Under `## Stored state: <what is stored>`, write one table row per path, first cell exactly as named above: `prior state survives`, `fail then retry`, `failed read then write`, `second writer`. When the change writes no stored state, write `## Stored state: none` and no table.
+
+## Independent-model review (one-way door)
+
+A one-way-door ticket that changes stored data (persisted state, saves, migrations) is ready for ship only when the record has one of these lines under Scope:
+
+```
+Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Must-fix: <none | list> · Report: <path>
+Independent review waived: <YYYY-MM-DD> <user>: <reason>
+```
+
+- The reviewer's model family differs from both the implementer's and the verifier's. The review reads the diff at the candidate sha; its report is a file you can link.
+- Only the user may waive it. A delegate never signs the waiver line.
+- Ask the user for the report or the waiver in step 2's round. With neither when you write the record, Overall is "independent review outstanding".
+- A review that lists must-fix makes Overall "back to the executor", with those findings under Findings.
