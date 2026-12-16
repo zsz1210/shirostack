@@ -5,7 +5,7 @@
 //   2. The quality baseline has a row whose Command runs each gate step (exact script name).
 //   3. The baseline header is `Date: <YYYY-MM-DD> · Commit: <sha> · Working tree: <clean | dirty: what>`.
 //   4. Every baseline Status follows the status grammar and stores no test count.
-// Supported invocations: npm run [flags] <script> [args], npm test, pnpm|yarn [run] [flags] <script>,
+// Supported invocations ([flags] = --silent, -s, --if-present only): npm run [flags] <script> [args], npm test, pnpm|yarn [run] [flags] <script>,
 // bun run <script>. Gate steps are joined with &&; anything else is reported as unsupported.
 // Dependency-free: node:* built-ins only. With --rev it reads one commit through git and writes nothing.
 import { execFileSync } from "node:child_process";
@@ -20,7 +20,8 @@ repo   project root (default: current directory)
 
 Reads the gate command from the AGENTS.md Commands row whose Purpose is "gate",
 resolves it to a package.json script, and splits that script on && into steps.
-Supported: npm run [flags] <script>, npm test, pnpm|yarn [run] [flags] <script>, bun run <script>.
+Supported: npm run [flags] <script>, npm test, pnpm|yarn [run] [flags] <script>, bun run <script>,
+where [flags] is only --silent, -s or --if-present; any other flag before the script is unsupported.
 Exit codes: 0 pass, 1 check failed, 2 usage or read error.`;
 
 class UsageError extends Error {}
@@ -79,7 +80,9 @@ function tables(text) {
   return out;
 }
 
-const VALUE_FLAGS = new Set(["--prefix", "-C", "--dir", "-w", "--workspace", "--filter", "-F", "--cwd", "--userconfig"]);
+// Flags allowed before the script name: known flags that take no value. Any other flag is unsupported,
+// because its arity decides which token is the script (`npm run --tag test build` runs build).
+const NO_VALUE_FLAGS = new Set(["--silent", "-s", "--if-present"]);
 const BUILTINS = {
   pnpm: new Set(["install", "i", "add", "remove", "exec", "dlx", "update", "up", "link", "publish", "create"]),
   yarn: new Set(["install", "add", "remove", "exec", "dlx", "up", "upgrade", "link", "publish", "create", "workspace", "workspaces"]),
@@ -94,7 +97,7 @@ function parseInvocation(raw) {
   if (!["npm", "pnpm", "yarn", "bun"].includes(pm)) return { error: "is not an npm, pnpm, yarn or bun script invocation" };
   let i = 1;
   const flags = () => {
-    for (; i < t.length && t[i].startsWith("-") && t[i] !== "--"; i++) if (VALUE_FLAGS.has(t[i])) return `uses ${t[i]}, a flag that takes a value`;
+    for (; i < t.length && t[i].startsWith("-") && t[i] !== "--"; i++) if (!NO_VALUE_FLAGS.has(t[i])) return `uses the flag ${t[i]} before the script name; only --silent, -s and --if-present are supported there`;
     return null;
   };
   let e = flags();

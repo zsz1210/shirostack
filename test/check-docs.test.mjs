@@ -32,6 +32,8 @@ const redCases = [
   ["red-baseline-row", 1, /docs\/quality-baseline\.md: no row whose Command runs gate step `typecheck`/],
   ["red-baseline-test-dot-e2e", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
   ["red-baseline-build-args", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
+  ["red-npm-tag-flag", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
+  ["red-npm-help-flag", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
   ["red-unsupported-gate-syntax", 2, /step `tsc --noEmit` is not an npm, pnpm, yarn or bun script invocation; unsupported/],
   ["red-gate-boolean", 1, /package\.json scripts\.check is a boolean, not a string/],
   ["red-header", 1, /docs\/quality-baseline\.md:3: header is "Date: 2026-12-17 · Commit: c03de76 \+ ticket 07/],

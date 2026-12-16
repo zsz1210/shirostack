@@ -4,7 +4,7 @@ Read this in step 5.
 
 ## Location and file name
 
-Write one file, `NN-ship-<short sha>.md`, in the spec folder of its tickets under the Task records location, or in the scratch folder the user names. `NN` is the ticket number or the PR number; the Head line's `Tickets:` field lists every ticket number in the change, so the record check finds the note either way. If there is no Task records location and the user named nothing, ask once in the first round. If the project requires records to be created through a tool, hand the content to that tool instead of writing the file. Never paste the draft into the PR.
+Write one file, `NN-ship-<short sha>.md`, in the spec folder of its tickets under the Task records location, or in the scratch folder the user names. `NN` is the ticket number or the PR number. The Head line's `Tickets:` field is required: it lists every ticket number in the change as two-digit numbers (`Tickets: 01, 03`). The record check finds notes only through it and fails a note whose field is missing, empty or invalid. If there is no Task records location and the user named nothing, ask once in the first round. If the project requires records to be created through a tool, hand the content to that tool instead of writing the file. Never paste the draft into the PR.
 
 ## Format
 

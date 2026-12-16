@@ -162,9 +162,11 @@ function checkFolder(fs, folder, ids) {
 
   // Tickets table
   const ixTables = tables(index.split("\n"));
-  const tt = ixTables.find((t) => t.header.includes("done"));
+  const tts = ixTables.filter((t) => t.header.includes("done"));
+  const tt = tts[0];
   const rows = [];
   if (!tt) at("index.md", 0, "no tickets table with columns # | Ticket | Blocked by | Door | Done");
+  else if (tts.length > 1) at("index.md", tts[1].line, `has ${tts.length} tickets tables (with a Done column); keep exactly one`);
   else {
     const missing = ["#", "ticket", "door", "done"].filter((c) => !tt.header.includes(c));
     if (missing.length) at("index.md", tt.line, `tickets table lacks column(s) ${missing.join(", ")}; use # | Ticket | Blocked by | Door | Done`);
@@ -173,11 +175,21 @@ function checkFolder(fs, folder, ids) {
       for (const r of tt.rows) {
         const num = col(r, "#");
         if (!/^\d{2}$/.test(num)) { at("index.md", r.line, `ticket number "${num}" is not two digits`); continue; }
-        rows.push({ num, line: r.line, file: (col(r, "ticket").match(/\]\(([^)]+)\)/) || [])[1] ?? null, door: col(r, "door").toLowerCase(), done: /^\[x\]$/i.test(col(r, "done")) });
+        const doneCell = col(r, "done");
+        if (doneCell !== "[ ]" && doneCell !== "[x]") at("index.md", r.line, `row ${num}: Done cell "${doneCell}" must be exactly [ ] or [x]`);
+        const file = (col(r, "ticket").match(/\]\(([^)]+)\)/) || [])[1] ?? null;
+        // Door: the index cell, else the ticket file's Risk line; unknown counts as one-way.
+        let door = col(r, "door").trim().toLowerCase();
+        if (door !== "one-way" && door !== "two-way") {
+          const fromTicket = ((file ? fs.read(`${folder}/${file}`) : null) ?? "").match(/Door:\s*(one-way|two-way)\b/);
+          if (fromTicket) door = fromTicket[1];
+          else { at("index.md", r.line, `row ${num}: Door "${col(r, "door")}" is not one-way or two-way, and the ticket file has no \`Door: one-way | two-way\` line; treated as one-way`); door = "one-way"; }
+        }
+        rows.push({ num, line: r.line, file, door, done: doneCell === "[x]" });
       }
     }
   }
-  const oneWay = (num) => (rows.find((x) => x.num === num)?.door ?? "").startsWith("one-way");
+  const oneWay = (num) => (rows.find((x) => x.num === num)?.door ?? "one-way") === "one-way";
 
   // Open spec questions table
   const sq = section(index, "Open spec questions");
@@ -191,7 +203,8 @@ function checkFolder(fs, folder, ids) {
 
   // Verify records
   const verify = [];
-  for (const name of files.filter((n) => /-verify-/.test(n))) {
+  // A record is NN-verify-<hex sha>-...; other files (a ticket such as 02-check-verify-flow.md) are not records.
+  for (const name of files.filter((n) => /^\d{2}-verify-[0-9a-f]{7,40}-/.test(n))) {
     const m = name.match(/^(\d{2})-verify-([0-9a-f]{7,40})-(verification|self-check)(?:-(\d+))?\.md$/);
     if (!m) { at(name, 0, "file name is not `NN-verify-<short sha>-<verification|self-check>[-N].md`"); continue; }
     const text = fs.read(`${folder}/${name}`) ?? "";
@@ -207,7 +220,9 @@ function checkFolder(fs, folder, ids) {
     };
     verify.push(v);
     if (!v.run) at(name, 0, "no valid `Run: <YYYY-MM-DD HH:MM>` in the header; reruns cannot be ordered without it");
-    if (v.overall === null) at(name, 0, `no \`Overall:\` line; end the record with \`Overall: <${OVERALL.join(" | ")}>\``);
+    const overallCount = (text.match(/^Overall:/gm) ?? []).length;
+    if (overallCount > 1) { at(name, 0, `has ${overallCount} \`Overall:\` lines; keep exactly one`); v.overall = `(${overallCount} Overall lines)`; }
+    else if (v.overall === null) at(name, 0, `no \`Overall:\` line; end the record with \`Overall: <${OVERALL.join(" | ")}>\``);
     else if (!OVERALL.includes(v.overall)) at(name, 0, `Overall "${v.overall.slice(0, 60)}" is not exactly one of: ${OVERALL.join(", ")}; put any comment on the next line`);
 
     // C1
@@ -265,10 +280,15 @@ function checkFolder(fs, folder, ids) {
     if (reviews.length && waivers.length) { at(name, 0, "has both an `Independent review:` and an `Independent review waived:` line; keep only the one that applies"); reasons.push("review and waiver conflict"); }
     if (reviews.length === 1) {
       const parts = reviews[0].replace(/^Independent review:\s*/, "").split(" · ");
-      const f = Object.fromEntries(parts.slice(1).map((x) => { const k = x.indexOf(":"); return k < 0 ? [x, ""] : [x.slice(0, k).trim().toLowerCase(), x.slice(k + 1).trim()]; }));
+      const pairs = parts.slice(1).map((x) => { const k = x.indexOf(":"); return k < 0 ? [x, ""] : [x.slice(0, k).trim().toLowerCase(), x.slice(k + 1).trim()]; });
+      const f = Object.fromEntries(pairs);
+      const dup = [...new Set(pairs.map(([k]) => k).filter((k, i, a) => a.indexOf(k) !== i))];
       const fam = (f.reviewer?.match(/\(([^)]+)\)\s*$/) || [])[1]?.trim().toLowerCase();
       const missing = ["reviewer", "implementer", "verifier", "must-fix", "report"].filter((k) => !f[k]);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(parts[0]) || missing.length || !fam) {
+      if (dup.length) {
+        at(name, 0, `review line repeats field(s) ${dup.join(", ")}; write each field once`);
+        reasons.push("review line with repeated fields");
+      } else if (!/^\d{4}-\d{2}-\d{2}$/.test(parts[0]) || missing.length || !fam) {
         at(name, 0, `review line is incomplete${missing.length ? ` (missing ${missing.join(", ")})` : ""}; write \`Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Must-fix: <none | list> · Report: <path>\``);
         reasons.push("incomplete independent review line");
       } else if (fam === f.implementer.toLowerCase() || fam === f.verifier.toLowerCase()) {
@@ -292,11 +312,20 @@ function checkFolder(fs, folder, ids) {
     v.notReady = reasons.length ? reasons.join("; ") : v.overall !== "ready for ship" ? `Overall is "${(v.overall ?? "missing").slice(0, 40)}"` : null;
   }
 
-  // Ship notes, associated by their Tickets: field (or the NN- file name prefix)
-  const ships = files.filter((n) => /-ship-.*\.md$/.test(n)).map((n) => {
+  // Ship notes (NN-ship-<sha>.md), associated only by their declared `Tickets: NN, NN` field
+  const ships = files.filter((n) => /^\d+-ship-[0-9a-f]{7,40}\.md$/.test(n)).map((n) => {
     const text = fs.read(`${folder}/${n}`) ?? "";
-    const tf = text.match(/(?:^|·)\s*Tickets:\s*([^·\n]+)/m);
-    const tickets = tf ? (tf[1].match(/\d+/g) ?? []).map((x) => x.padStart(2, "0")) : [(n.match(/^(\d{2})-/) || [])[1]].filter(Boolean);
+    const tf = [...text.matchAll(/(?:^|·)[ \t]*Tickets:([^·\n]*)/gm)];
+    let tickets = [];
+    if (tf.length !== 1) at(n, 0, tf.length ? "has more than one `Tickets:` field; keep one" : "declares no `Tickets: NN, NN` field on its Head line; the record check cannot tell which tickets it covers");
+    else {
+      const raw = tf[0][1].trim();
+      if (!/^\d{2}(?:\s*,\s*\d{2})*$/.test(raw)) at(n, 0, `Tickets field "${raw}" is not a list of two-digit ticket numbers (\`Tickets: 01, 03\`)`);
+      else {
+        tickets = raw.split(/\s*,\s*/);
+        for (const t of tickets) if (!rows.some((r) => r.num === t)) at(n, 0, `Tickets field names ${t}, which is not a row of the index`);
+      }
+    }
     const mf = text.match(/^\s*-\s*open must-fix:\s*(.*)$/mi);
     return { name: n, tickets, open: mf && !/^none\b/i.test(mf[1].trim()) };
   });

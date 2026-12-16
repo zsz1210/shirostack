@@ -118,3 +118,12 @@ Source: a read-only review of a511fbb by another model family (`review1.txt` in 
 - **Rerun order.** The record that sorted last by file name won, and a missing Run time passed. Run is now required; the latest record is ordered by Run time, then the `-N` rerun number, and a tie fails as ambiguous.
 - **Read-only runs (C3).** The preflight said "do not stop" while steps 1 and 6 still required a worktree, a record file and a clean record check. A read-only run is now explicitly exempt from all three, and the reply carries the record text, marked as neither saved nor checked.
 - **Also fixed (consider items):** unique SQ ids, exactly one index row per item, non-empty Text, `decided (<where>)`. The script now validates the folder, the table columns and row widths with clear errors. It resolves `--rev` once to a sha, uses NUL-delimited listings, and tells a read error from a missing file. ship's "verified" needs Overall ready for ship.
+
+## Changes after the second independent review (2026-12-17, user decisions)
+
+Source: the re-review of b2deb2d (`review2.txt` in the retro-apply task folder): four new false greens, each reproduced by editing a fixture in memory. Each fix has a fixture that the b2deb2d script passes and the current one fails.
+- **Ship notes need a declared `Tickets:` field.** When the field was missing the check guessed from the file name, so a PR-numbered note escaped it, and an empty field silently matched nothing. Now a missing, empty or invalid field, or a ticket number that isn't in the index, is an error, with no guessing from the file name. On the trial's history this makes `07-ship-f67ba8e.md` red for its missing field.
+- **Door.** A blank index Door made a one-way ticket count as two-way. The ticket file's `Door:` line now fills a blank or invalid cell. With neither, the check fails and treats the ticket as one-way.
+- **Done cell and tables.** `[x] 2026-12-17` counted as not ticked, and a second tickets table was ignored. Only `[ ]` and `[x]` are allowed, and an index may have only one tickets table.
+- **Duplicates, file names.** Duplicate `Overall:` lines and repeated review fields (last one won) now fail. A record is a file named `NN-verify-<hex sha>-…`, so a ticket such as `02-check-verify-flow.md` is no longer validated as a record.
+- **Not machine-checked:** a delegate's scope. It is written for people; enforcing it would need a scope grammar per project.

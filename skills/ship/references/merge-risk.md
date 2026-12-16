@@ -25,7 +25,7 @@ Name the one fact the change is safe because of, and prove it by running real co
 
 ## Choosing the verify record
 
-A ticket can have several records (self-check, reruns, `-2`, `-3` suffixes). Use the latest (by its Run time) Mode verification record whose Candidate is the head; a later self-check does not replace it. With none at head, use the latest Mode verification record; it is stale. With only self-checks, use the latest one and label it self-check; it is never passed verification.
+A ticket can have several records (self-check, reruns, `-2`, `-3` suffixes). "Latest" means the latest Run time, then the highest `-N` rerun number (numeric: `-10` after `-9`); a record without a valid Run time, or two records tied on both, make the choice ambiguous: say so and ask the user. Use the latest Mode verification record whose Candidate is the head; a later self-check does not replace it. With none at head, use the latest Mode verification record; it is stale. With only self-checks, use the latest one and label it self-check; it is never passed verification.
 
 ## Stale verify record
 

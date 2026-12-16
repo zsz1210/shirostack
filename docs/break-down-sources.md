@@ -69,3 +69,4 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 ## Changes after the independent review of the retro fixes (2026-12-17, user decisions)
 
 - **Who may sign.** A review of the first version showed that any name passed as the user's and that a delegate prefix matched another delegate. The user decided that AGENTS.md names the user on a `Decision owner:` line and each delegate on a `Decision delegate: <name>: <scope>` line, matched exactly; setup-project writes both in its managed block. The Done rule also now requires Overall exactly "ready for ship", orders reruns by Run time and rerun number, and finds ship notes by their `Tickets:` line so PR-numbered notes count.
+- **Index cells (second review).** The Done cell is exactly `[ ]` or `[x]`, there is one tickets table, and a blank Door falls back to the ticket's `Door:` line, else fails as one-way. A delegate's scope is documented as not machine-checked.

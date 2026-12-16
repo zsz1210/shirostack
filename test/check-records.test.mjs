@@ -17,7 +17,7 @@ const run = (args) => {
 };
 const errors = (out) => out.split("\n").filter((l) => l.startsWith("error:"));
 
-test("green: carried spec question, one-way stored data with review, PR-numbered clean ship note, delegated and owner decisions (folder from AGENTS.md)", () => {
+test("green: carried spec question, one-way stored data with review, PR-numbered clean ship note, delegated and owner decisions, a ticket named 05-check-verify-flow.md (folder from AGENTS.md)", () => {
   const r = run([fixture("green")]);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /under tasks: .*OK$/m);
@@ -63,7 +63,19 @@ const redCases = [
   ["red-tick-not-ready", 1, /row 01 is ticked, but its latest verify record .* is not ready for ship \(spec axis inconclusive/],
   ["red-tick-overall-not-ready", 1, /row 01 is ticked, but .* not ready for ship \(Overall is "back to the executor"\)/],
   ["red-tick-open-must-fix", 1, /row 01 is ticked, but ship note 01-ship-abc1234\.md lists an open must-fix/],
-  ["red-ship-note-pr-numbered", 1, /row 01 is ticked, but ship note 42-ship-abc1234\.md lists an open must-fix/],
+  ["red-ship-note-pr-numbered", 2, /row 01 is ticked, but ship note 42-ship-abc1234\.md lists an open must-fix/],
+  ["red-ship-note-no-tickets", 1, /42-ship-abc1234\.md: declares no `Tickets: NN, NN` field/],
+  ["red-ship-note-empty-tickets", 1, /01-ship-abc1234\.md: Tickets field "" is not a list of two-digit ticket numbers/],
+  ["red-ship-note-invalid-tickets", 1, /01-ship-abc1234\.md: Tickets field "all" is not a list/],
+  // Door: index cell, else the ticket file; never unknown as two-way
+  ["red-door-blank-ticket-one-way", 2, /Overall says ready for ship, but one-way door that changes stored data/],
+  ["red-door-unknown", 1, /row 01: Door "sideways" is not one-way or two-way, and the ticket file has no `Door: one-way \| two-way` line/],
+  // Done cell and table count
+  ["red-done-cell-malformed", 1, /row 01: Done cell "\[x\] 2026-12-17" must be exactly \[ \] or \[x\]/],
+  ["red-two-tickets-tables", 1, /index\.md:21: has 2 tickets tables/],
+  // Duplicates
+  ["red-overall-duplicate", 2, /has 2 `Overall:` lines; keep exactly one/],
+  ["red-review-duplicate-mustfix", 3, /review line repeats field\(s\) must-fix/],
   ["red-rerun-same-minute", 1, /latest verify record 01-verify-abc1234-verification-2\.md is not ready for ship \(spec axis fail/],
   ["red-run-missing", 2, /no valid `Run: <YYYY-MM-DD HH:MM>`/],
   ["red-rerun-ambiguous", 1, /latest verify record is ambiguous/],

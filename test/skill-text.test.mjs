@@ -35,6 +35,12 @@ test("ship note: Tickets field on the Head line, and 'verified' requires Overall
   assert.match(note, /- verified: <tickets whose record is current, Mode verification, with Overall "ready for ship">/);
 });
 
+test("ship: Tickets field is required, and merge-risk orders reruns numerically", () => {
+  assert.match(read("skills/ship/references/note-format.md"), /`Tickets:` field is required/);
+  assert.match(read("skills/ship/references/merge-risk.md"), /highest `-N` rerun number \(numeric: `-10` after `-9`\)/);
+  assert.match(read("skills/break-down/references/ticket-index.md"), /A delegate's scope is recorded for people; the check does not read it\./);
+});
+
 test("identity lines are documented where they are written and read", () => {
   assert.match(read("skills/setup-project/references/managed-block.md"), /^Decision owner: <the user's name>$/m);
   assert.match(read("skills/break-down/references/ticket-index.md"), /exactly the AGENTS\.md `Decision owner:` name/);
