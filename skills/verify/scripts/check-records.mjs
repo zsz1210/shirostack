@@ -181,7 +181,7 @@ function checkFolder(fs, folder, ids) {
         // Door: the index cell, else the ticket file's Risk line; unknown counts as one-way.
         let door = col(r, "door").trim().toLowerCase();
         if (door !== "one-way" && door !== "two-way") {
-          const fromTicket = ((file ? fs.read(`${folder}/${file}`) : null) ?? "").match(/Door:\s*(one-way|two-way)\b/);
+          const fromTicket = ((file ? fs.read(`${folder}/${file}`) : null) ?? "").match(/^Door:[ \t]*(one-way|two-way)(?=[ \t]*(?:·|$))/m);
           if (fromTicket) door = fromTicket[1];
           else { at("index.md", r.line, `row ${num}: Door "${col(r, "door")}" is not one-way or two-way, and the ticket file has no \`Door: one-way | two-way\` line; treated as one-way`); door = "one-way"; }
         }
@@ -203,8 +203,8 @@ function checkFolder(fs, folder, ids) {
 
   // Verify records
   const verify = [];
-  // A record is NN-verify-<hex sha>-...; other files (a ticket such as 02-check-verify-flow.md) are not records.
-  for (const name of files.filter((n) => /^\d{2}-verify-[0-9a-f]{7,40}-/.test(n))) {
+  // Any NN-verify-* file must be a well-formed record name; other files (02-check-verify-flow.md) are not records.
+  for (const name of files.filter((n) => /^\d+-verify-/.test(n))) {
     const m = name.match(/^(\d{2})-verify-([0-9a-f]{7,40})-(verification|self-check)(?:-(\d+))?\.md$/);
     if (!m) { at(name, 0, "file name is not `NN-verify-<short sha>-<verification|self-check>[-N].md`"); continue; }
     const text = fs.read(`${folder}/${name}`) ?? "";
@@ -313,12 +313,18 @@ function checkFolder(fs, folder, ids) {
   }
 
   // Ship notes (NN-ship-<sha>.md), associated only by their declared `Tickets: NN, NN` field
-  const ships = files.filter((n) => /^\d+-ship-[0-9a-f]{7,40}\.md$/.test(n)).map((n) => {
+  const shipFiles = files.filter((n) => /^\d+-ship-/.test(n));
+  for (const n of shipFiles.filter((x) => !/^\d+-ship-[0-9a-f]{7,40}\.md$/.test(x))) at(n, 0, "file name is not `NN-ship-<short sha>.md` (sha: 7 to 40 hex characters)");
+  const ships = shipFiles.filter((n) => /^\d+-ship-[0-9a-f]{7,40}\.md$/.test(n)).map((n) => {
     const text = fs.read(`${folder}/${n}`) ?? "";
-    const tf = [...text.matchAll(/(?:^|·)[ \t]*Tickets:([^·\n]*)/gm)];
+    const heads = text.match(/^Head:.*$/gm) ?? [];
+    const tf = heads.length === 1 ? [...heads[0].matchAll(/(?:^|·)[ \t]*Tickets:([^·\n]*)/g)] : [];
+    const everywhere = (text.match(/Tickets:/g) ?? []).length;
     let tickets = [];
-    if (tf.length !== 1) at(n, 0, tf.length ? "has more than one `Tickets:` field; keep one" : "declares no `Tickets: NN, NN` field on its Head line; the record check cannot tell which tickets it covers");
-    else {
+    if (heads.length !== 1) at(n, 0, `has ${heads.length} \`Head:\` lines; the note needs exactly one, carrying \`Tickets: NN, NN\``);
+    else if (tf.length !== 1) at(n, 0, tf.length ? "has more than one `Tickets:` field on its Head line; keep one" : "declares no `Tickets: NN, NN` field on its Head line; the record check cannot tell which tickets it covers");
+    if (everywhere > tf.length) at(n, 0, "has a `Tickets:` field outside its Head line; only the Head line's field counts");
+    if (tf.length === 1) {
       const raw = tf[0][1].trim();
       if (!/^\d{2}(?:\s*,\s*\d{2})*$/.test(raw)) at(n, 0, `Tickets field "${raw}" is not a list of two-digit ticket numbers (\`Tickets: 01, 03\`)`);
       else {

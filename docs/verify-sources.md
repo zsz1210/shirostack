@@ -127,3 +127,10 @@ Source: the re-review of b2deb2d (`review2.txt` in the retro-apply task folder):
 - **Done cell and tables.** `[x] 2026-12-17` counted as not ticked, and a second tickets table was ignored. Only `[ ]` and `[x]` are allowed, and an index may have only one tickets table.
 - **Duplicates, file names.** Duplicate `Overall:` lines and repeated review fields (last one won) now fail. A record is a file named `NN-verify-<hex sha>-…`, so a ticket such as `02-check-verify-flow.md` is no longer validated as a record.
 - **Not machine-checked:** a delegate's scope. It is written for people; enforcing it would need a scope grammar per project.
+
+## Changes after the third independent review (2026-12-17)
+
+Source: `review3.txt` in the retro-apply task folder. Each fix has a fixture that the a4b7c46 scripts pass and the current ones fail.
+- **Malformed names are errors.** A record or note with a 6-character sha was skipped, so a failing rerun or a note with an open must-fix disappeared. Any `NN-verify-*` or `NN-ship-*` file that does not match the exact pattern (sha of 7 to 40 hex characters) is now an error. A ticket named `NN-verify-…` would also be flagged; name tickets without that prefix.
+- **Door from a field line only.** The ticket fallback read the first `Door:` anywhere, including in a quoted sentence. It now reads only a line that starts with `Door: one-way` or `Door: two-way`.
+- **Tickets on the Head line only.** A `Tickets:` field in the body counted. The note needs exactly one Head line carrying it, and a `Tickets:` field anywhere else is an error.

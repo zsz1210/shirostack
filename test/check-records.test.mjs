@@ -67,6 +67,10 @@ const redCases = [
   ["red-ship-note-no-tickets", 1, /42-ship-abc1234\.md: declares no `Tickets: NN, NN` field/],
   ["red-ship-note-empty-tickets", 1, /01-ship-abc1234\.md: Tickets field "" is not a list of two-digit ticket numbers/],
   ["red-ship-note-invalid-tickets", 1, /01-ship-abc1234\.md: Tickets field "all" is not a list/],
+  ["red-ship-tickets-off-head", 2, /42-ship-abc1234\.md: has a `Tickets:` field outside its Head line/],
+  ["red-ship-short-sha", 1, /42-ship-abc123\.md: file name is not `NN-ship-<short sha>\.md`/],
+  ["red-verify-short-sha", 1, /01-verify-abc123-verification-2\.md: file name is not `NN-verify-/],
+  ["red-door-in-prose", 2, /Overall says ready for ship, but one-way door that changes stored data/],
   // Door: index cell, else the ticket file; never unknown as two-way
   ["red-door-blank-ticket-one-way", 2, /Overall says ready for ship, but one-way door that changes stored data/],
   ["red-door-unknown", 1, /row 01: Door "sideways" is not one-way or two-way, and the ticket file has no `Door: one-way \| two-way` line/],

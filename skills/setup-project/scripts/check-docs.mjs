@@ -117,6 +117,10 @@ function parseInvocation(raw) {
   e = flags();
   if (e) return { error: e };
   if (!t[i] || t[i] === "--") return { error: "names no script" };
+  // After the script, a flag is read by the package manager (`npm run test --help` prints usage); only args after `--` are safe.
+  for (let j = i + 1; j < t.length && t[j] !== "--"; j++) {
+    if (t[j].startsWith("-")) return { error: `uses the flag ${t[j]} after the script name; pass script arguments after \`--\`` };
+  }
   return { script: t[i] };
 }
 

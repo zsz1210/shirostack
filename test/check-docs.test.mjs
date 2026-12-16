@@ -19,6 +19,7 @@ const errors = (out) => out.split("\n").filter((l) => l.startsWith("error:"));
 for (const [name, what] of [
   ["green", "gate row, baseline rows, header and statuses match the gate"],
   ["green-npm-flags", "`npm run --silent lint` is the script lint, not a step named --silent"],
+  ["green-args-after-dashdash", "`npm run lint -- --max-warnings 0` is lint; flags after -- are script arguments"],
 ]) {
   test(`${name}: ${what}`, () => {
     const r = run([fixture(name)]);
@@ -33,6 +34,7 @@ const redCases = [
   ["red-baseline-test-dot-e2e", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
   ["red-baseline-build-args", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
   ["red-npm-tag-flag", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
+  ["red-npm-flag-after-script", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
   ["red-npm-help-flag", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
   ["red-unsupported-gate-syntax", 2, /step `tsc --noEmit` is not an npm, pnpm, yarn or bun script invocation; unsupported/],
   ["red-gate-boolean", 1, /package\.json scripts\.check is a boolean, not a string/],
