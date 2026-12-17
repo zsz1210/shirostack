@@ -29,7 +29,7 @@ A ticket can have several records (self-check, reruns, `-2`, `-3` suffixes). "La
 
 ## Stale verify record
 
-Compare the record's Candidate sha with the head sha. When they differ, mark the record stale and list the commits in `<candidate>..<head>` and the files they change. Do not decide on your own that the difference is harmless; the user decides whether to rerun verify.
+Compare the record's Candidate sha with the head sha. When every commit in `<candidate>..<head>` changes only files under the spec's task-record folder (or the `Fixed:` line of a feedback record beside it), they are record-only: the record stays current, and the note lists those commits on one line. Otherwise mark the record stale and list the commits and the files they change. Do not decide on your own that a code change is harmless; the user decides whether to rerun verify.
 
 ## Planned door versus actual door
 

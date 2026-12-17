@@ -1,0 +1,191 @@
+// Tests for the round 2 rules of skills/verify/scripts/check-records.mjs: review rows for manual checks (C2),
+// ship notes and --head (C3), open spec questions (A1) and the Record format header (A2).
+// Run: node --test test/check-records-r2.test.mjs. Each case copies test/fixtures/records/green and edits it.
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+
+const repo = fileURLToPath(new URL("..", import.meta.url));
+const script = join(repo, "skills/verify/scripts/check-records.mjs");
+const green = join(repo, "test/fixtures/records/green");
+const tmp = mkdtempSync(join(tmpdir(), "check-records-r2-"));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+let n = 0;
+// A fresh copy of the green fixture; edit(dir) changes files under tasks/demo.
+function project(edit) {
+  const dir = join(tmp, `p${++n}`);
+  cpSync(green, dir, { recursive: true });
+  edit?.(join(dir, "tasks/demo"));
+  return dir;
+}
+const run = (args) => { const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" }); return { code: r.status, out: r.stdout + r.stderr }; };
+const errors = (out) => out.split("\n").filter((l) => l.startsWith("error:"));
+const sub = (d, f, a, b) => { const p = join(d, f); const t = readFileSync(p, "utf8"); assert.ok(t.includes(a), `${f} lacks ${a}`); writeFileSync(p, t.replace(a, b)); };
+const addRow = (d, row) => sub(d, "index.md", "| 04 | [Demo 04](04-demo.md) | none | two-way (inferred) | [x] |", `| 04 | [Demo 04](04-demo.md) | none | two-way (inferred) | [x] |\n${row}`);
+const review = (d, { done = true, record = "- Manual check: 2026-12-17 alice: the AC1 screenshot shows the outline." } = {}) => {
+  addRow(d, `| 01R | [AC1 screenshot review](01R-screenshot-review.md) | 01 | two-way | ${done ? "[x]" : "[ ]"} |`);
+  writeFileSync(join(d, "01R-screenshot-review.md"), `# 01R - AC1 screenshot review\n\nSpec: docs/specs/0001-demo.md\n\n## Acceptance checks\n- Manual check: one iPhone SE screenshot of a selection, reviewed by the Decision owner.\n\n## Risk\nDoor: two-way · Blast radius: none.\n\n## Record\n${record}\n`);
+};
+
+// C2: manual checks are review rows
+test("C2 green: a ticked review row signed by the Decision owner", () => {
+  const r = run([project((d) => review(d)), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+});
+test("C2 red: an implementing ticket's acceptance names a manual check", () => {
+  const r = run([project((d) => appendFileSync(join(d, "02-demo.md"), "\n## Acceptance checks\n- npm test\n- Manual check: a screenshot reviewed by the owner.\n")), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.equal(errors(r.out).length, 1, r.out);
+  assert.match(r.out, /02-demo\.md:\d+: is ticked and its acceptance names a manual check .*own review row \(`02R`/);
+});
+test("C2: a Manual check line outside Acceptance checks does not make a review row necessary", () => {
+  const r = run([project((d) => appendFileSync(join(d, "02-demo.md"), "\n## Record\n- Manual check: pending.\n")), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+});
+test("C2 red: a ticked review row signed by a delegate", () => {
+  const r = run([project((d) => review(d, { record: "- Manual check: 2026-12-17 coordinator (delegated by alice, AGENTS.md): looks right." })), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /review row 01R is ticked, but its `Manual check:` line is signed by "coordinator \(delegated by alice, AGENTS\.md\)"; only the Decision owner "alice" signs a manual check/);
+});
+for (const [what, record] of [["only a pending line", "- Manual check: pending."], ["only a User decision line", "- User decision: 2026-12-17 alice: accept without the screenshot."]]) {
+  test(`C2 red: a ticked review row with ${what}`, () => {
+    const r = run([project((d) => review(d, { record })), "--records", "tasks/demo"]);
+    assert.equal(r.code, 1, r.out);
+    assert.equal(errors(r.out).length, 1, r.out);
+    assert.match(r.out, /review row 01R is ticked, but 01R-screenshot-review\.md has no `Manual check: <YYYY-MM-DD> alice: <result>` line/);
+  });
+}
+test("C2 red: Frontier none while a review row is unticked; green when Frontier names it", () => {
+  const red = run([project((d) => review(d, { done: false, record: "" })), "--records", "tasks/demo"]);
+  assert.equal(red.code, 1, red.out);
+  assert.equal(errors(red.out).length, 1, red.out);
+  assert.match(red.out, /index\.md:\d+: Frontier says none, but 1 row\(s\) are unticked \(01R\), including review row\(s\) 01R still owed a manual check/);
+  const ok = run([project((d) => { review(d, { done: false, record: "" }); sub(d, "index.md", "## Frontier\n\nnone", "## Frontier\n\n01R (manual check owed)"); }), "--records", "tasks/demo"]);
+  assert.equal(ok.code, 0, ok.out);
+});
+test("C2 red: Frontier none with an unticked ordinary row", () => {
+  const r = run([project((d) => sub(d, "index.md", "| 03 | [Demo 03](03-demo.md) | none | two-way | [x] |", "| 03 | [Demo 03](03-demo.md) | none | two-way | [ ] |")), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /Frontier says none, but 1 row\(s\) are unticked \(03\); list them/);
+});
+
+// C3: ship notes read the index at their head
+const note = (sq) => `## Merge risk\nHead: abc1234 · Tickets: 01 · Verify records: 01\n**Before merge:**\n- open must-fix: none\n- open spec questions: ${sq}\n`;
+test("C3 red: a ship note calls a listed spec question missing", () => {
+  const r = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("record SQ1 (stuck never reached) is missing from the index's Open spec questions table."))), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.equal(errors(r.out).length, 1, r.out);
+  assert.match(r.out, /43-ship-abc1234\.md:5: says spec questions are missing from the index, but index\.md has rows for 01-verify-abc1234-verification\.md SQ1/);
+});
+test("C3 red: a range naming the record (SQ1–SQ2) is expanded", () => {
+  const r = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("spec OQ1 open; 01-verify-abc1234 SQ1–SQ2 are missing from the index."))), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /has rows for 01-verify-abc1234-verification\.md SQ1;/);
+});
+test("C3 green: listing an open question, or calling an unlisted one missing, is not a contradiction", () => {
+  const r = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("01-verify-abc1234 SQ1 sent to grill; record SQ7 is missing from the index."))), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+});
+
+// C3 --head: only record commits follow the newest verified candidate
+test("C3 --head: green after record-only commits, red after a code commit, older candidates ignored", () => {
+  const dir = join(tmp, "git");
+  mkdirSync(dir);
+  const git = (...a) => { const r = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git("init", "-q");
+  cpSync(join(green, "AGENTS.md"), join(dir, "AGENTS.md"));
+  writeFileSync(join(dir, "a.js"), "1\n");
+  git("add", "."); git("commit", "-qm", "older ticket code");
+  const older = git("rev-parse", "HEAD");
+  writeFileSync(join(dir, "a.js"), "2\n");
+  git("commit", "-qam", "ticket 02 code");
+  const cand = git("rev-parse", "HEAD");
+  cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
+  for (const t of ["01", "02", "03", "04"]) sub(join(dir, "tasks/demo"), `${t}-verify-abc1234-verification.md`, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${t === "02" ? cand : older}`);
+  git("add", "."); git("commit", "-qm", "record commit");
+  const ok = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
+  assert.equal(ok.code, 0, ok.out);
+  assert.match(ok.out, /head HEAD \([0-9a-f]{12}\)/);
+  writeFileSync(join(dir, "tasks/20261217-feedback.md"), "- Fixed: abc1234; unconfirmed\n");
+  git("add", "."); git("commit", "-qm", "record: Fixed line in the feedback record");
+  assert.equal(run([dir, "--records", "tasks/demo", "--head", "HEAD"]).code, 0, "a feedback record beside the folder is a record");
+  writeFileSync(join(dir, "b.js"), "cleanup\n");
+  git("add", "b.js"); git("commit", "-qm", "cleanup after verify");
+  const red = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
+  assert.equal(red.code, 1, red.out);
+  assert.equal(errors(red.out).length, 1, red.out);
+  assert.match(red.out, new RegExp(`commit [0-9a-f]{12} after ticket 02's verified candidate ${cand.slice(0, 12)} changes b\\.js, outside tasks/demo/`));
+  assert.equal(run([dir, "--records", "tasks/demo"]).code, 0, "without --head the range is not checked");
+  assert.equal(run([dir, "--records", "tasks/demo", "--head", "no-such-rev"]).code, 2);
+});
+test("C3 --head red: a verified candidate that is not a commit", () => {
+  const dir = project();
+  spawnSync("git", ["-C", dir, "init", "-q"]);
+  spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "x"]);
+  const r = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /--head: ticket 01's verified candidate abc1234abc1234abc1234abc1234abc1234abc12 is not a commit/);
+});
+
+// A1: open spec questions and spec OQn rows
+test("A1 red: every row ticked and an Open spec questions row still open", () => {
+  const r = run([project((d) => sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | open |")), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.equal(errors(r.out).length, 1, r.out);
+  assert.match(r.out, /every ticket row is ticked, but Open spec questions row "01-verify-abc1234-verification\.md SQ1" is still open/);
+});
+test("A1 green: an open row while a ticket is still unticked", () => {
+  const r = run([project((d) => {
+    sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | open |");
+    sub(d, "index.md", "| 03 | [Demo 03](03-demo.md) | none | two-way | [x] |", "| 03 | [Demo 03](03-demo.md) | none | two-way | [ ] |");
+    sub(d, "index.md", "## Frontier\n\nnone", "## Frontier\n\n03");
+  }), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+});
+const answerOq = (d) => appendFileSync(join(d, "03-demo.md"), "- Spec OQ2 decided (delegated, recommended option): words are our own.\n");
+test("A1 red: a spec OQn answered in a ticket Record with no index row", () => {
+  const r = run([project(answerOq), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /03-demo\.md answers spec OQ2 in its Record, but Open spec questions has no `spec OQ2` row; add it citing ticket 03/);
+});
+test("A1: a spec OQn row must cite the ticket that answers it", () => {
+  const add = (d, text, status) => { answerOq(d); appendFileSync(join(d, "index.md"), ""); sub(d, "index.md", "| Stuck can never happen | sent to grill |", `| Stuck can never happen | sent to grill |\n| spec OQ2 | ${text} | ${status} |`); };
+  const red = run([project((d) => add(d, "Praise words", "decided (spec)")), "--records", "tasks/demo"]);
+  assert.equal(red.code, 1, red.out);
+  assert.match(red.out, /03-demo\.md answers spec OQ2 in its Record, but the `spec OQ2` row does not cite ticket 03/);
+  const ok = run([project((d) => add(d, "Praise words", "decided (03 Record)")), "--records", "tasks/demo"]);
+  assert.equal(ok.code, 0, ok.out);
+});
+
+// A2: Record format header
+const dropFormat = (d) => sub(d, "index.md", "\nRecord format: 2\n", "\n");
+test("A2: a folder without Record format is legacy, not checked, and does not fail", () => {
+  const r = run([project((d) => { dropFormat(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | bogus |"); }), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^legacy, not checked: tasks\/demo \(no `Record format:` line; this check reads Record format 2\)$/m);
+  assert.match(r.out, /0 spec folder\(s\) checked, 1 legacy not checked/);
+});
+test("A2: an older Record format is legacy; an unknown one or two lines fail", () => {
+  assert.match(run([project((d) => sub(d, "index.md", "Record format: 2", "Record format: 1")), "--records", "tasks/demo"]).out, /legacy, not checked: tasks\/demo \(Record format: 1;/);
+  const newer = run([project((d) => sub(d, "index.md", "Record format: 2", "Record format: 3")), "--records", "tasks/demo"]);
+  assert.equal(newer.code, 1, newer.out);
+  assert.match(newer.out, /Record format "3" is not one this check knows/);
+  const two = run([project((d) => appendFileSync(join(d, "index.md"), "Record format: 2\n")), "--records", "tasks/demo"]);
+  assert.equal(two.code, 1, two.out);
+  assert.match(two.out, /has 2 `Record format:` lines; keep exactly one/);
+});
+test("A2: a legacy folder beside a current one: only the current one is checked", () => {
+  const dir = project((d) => sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | open |"));
+  cpSync(join(dir, "tasks/demo"), join(dir, "tasks/old"), { recursive: true });
+  dropFormat(join(dir, "tasks/old"));
+  const r = run([dir]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /legacy, not checked: tasks\/old/);
+  assert.equal(errors(r.out).length, 1, r.out);
+  assert.match(r.out, /tasks\/demo\/index\.md:\d+: every ticket row is ticked/);
+  assert.match(r.out, /1 spec folder\(s\) checked, 1 legacy not checked/);
+});

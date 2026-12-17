@@ -8,9 +8,11 @@ Spec: docs/specs/0001-demo.md
 
 ## Frontier
 
-none
+01
 
 ## Open spec questions
 
 | Question | Text | Status |
 | --- | --- | --- |
+
+Record format: 2

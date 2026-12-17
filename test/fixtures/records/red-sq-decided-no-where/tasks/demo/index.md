@@ -8,10 +8,12 @@ Spec: docs/specs/0001-demo.md
 
 ## Frontier
 
-none
+01
 
 ## Open spec questions
 
 | Question | Text | Status |
 | --- | --- | --- |
 | 01-verify-abc1234-verification.md SQ1 | Button size | decided |
+
+Record format: 2

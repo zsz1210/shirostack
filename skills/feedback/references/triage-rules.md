@@ -17,7 +17,7 @@ Read this before step 2, and again in steps 3 to 5 to give results, statuses and
 - confident duplicate: same symptom, same trigger, same screen as an existing item. possibly related: overlaps but differs in one of the three. no match: none of these.
 - A long-closed item that comes back is a regression lead: mark regression yes and keep it as its own item.
 - Previously rejected: when a spec, ADR or earlier feedback record rejected the same idea, cite the reason and its location, and ask the user whether it still stands. Match by idea, not by wording.
-- Already fixed: the report's version is older than the fixing version or commit, and the fix is in the current version. Status no action with the fix named; confirmed only when reproduced as fixed, otherwise unconfirmed.
+- Already fixed: the report's version is older than the fixing version or commit, and the fix is in the current version. Status no action with the fix named; confirmed only when reproduced as fixed, otherwise unconfirmed. An earlier item whose record says `Fixed: <commit>; unconfirmed` (set when its last fixing ticket was ticked) gets a read-back on this run.
 
 ## Reproduction results (bug and performance items)
 

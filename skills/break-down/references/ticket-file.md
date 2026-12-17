@@ -35,3 +35,5 @@ Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong>
 - Mark a write path or risk you inferred because the spec lacked it with "(inferred)", for example `Door: two-way (inferred)`.
 - The record check reads only the `Door:` line under `## Risk` and `User decision:` lines under `## Record`, outside code fences.
 - A ticket carries enough to start from it alone and points to the spec instead of copying it.
+- A review row's file `NNR-<slug>.md` has the same sections: Acceptance checks holds only `- Manual check: <what is looked at, on which surface, where the evidence goes>`, Blocked by is NN, Door two-way; its Record gets `- Manual check: <YYYY-MM-DD> <Decision owner>: <result>`.
+- A stored-data ticket names its probe under Acceptance checks, for example `- Probe: 300 seeded runs (seed 42), two store instances, 20 % of getItem, setItem and lock requests failing; no cleared level lost, unread value unchanged`.

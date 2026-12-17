@@ -12,7 +12,7 @@ Write one file per run, `NN-verify-<short sha>-<mode>.md` (`<mode>` is `verifica
 # NN - <title>: <verification | self-check> <short sha>
 
 Ticket: <path to the ticket file the index row links> · Spec: <path> · Base: <sha> · Candidate: <full sha>
-Mode: verification | self-check · Run: <YYYY-MM-DD HH:MM> · Axes: both | partial (<axis> not requested) · Worktree clean at start: yes | no (<what>) · Runner: full | read-only run
+Mode: verification | self-check · Run: <YYYY-MM-DD HH:MM> · Axes: both | partial (<axis> not requested) · Worktree clean at start: yes | no (<what>) · Runner: full | read-only run · Preflight: <the summary line of scripts/preflight.mjs> | read-only run
 
 ## Spec axis: pass | fail | inconclusive | not requested
 | Criterion | Check | Verdict | Evidence |
@@ -29,7 +29,7 @@ Mode: verification | self-check · Run: <YYYY-MM-DD HH:MM> · Axes: both | parti
 <convention findings, smell findings>
 
 ## Spec questions
-- SQ1: <where the spec is silent, wrong or unreachable; the evidence> | none
+- SQ1: <where the spec is silent, wrong or unreachable; the evidence> · Recommended: <answer and why> | none
 
 ## Findings
 <level per review-evidence; each must-fix with its evidence>

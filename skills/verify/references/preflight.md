@@ -14,6 +14,13 @@ In the scratch folder, try once each operation a verify run uses, and undo it:
 
 Record each as allowed or refused, with the refusal text.
 
+## The script
+
+[scripts/preflight.mjs](../scripts/preflight.mjs) tries operations 1 to 4 in a throwaway folder and undoes them: `node <verify skill>/scripts/preflight.mjs <repo> --rev <candidate> --scratch <scratch folder> [--server "<loopback server command>"] [--check "<name>=<command>"]...`. It prints one line per operation, `<operation>: allowed` or `<operation>: refused: <text>`, and a summary line, and exits 1 when any operation is refused; `--read-only` reports without failing. Add operation 5 with `--check`. Paste its summary line into the record header and every refused line into step 2's questions.
+
+- Before dispatch: whoever starts an unattended verify or feedback run runs the script first, with the runner's real permission set, and does not dispatch while a needed operation is refused: fix the permission list first, or run with the user present. The script sees refusals of the process it runs in (sandbox, file system, network); a runner that approves each command separately must also allow the commands that `--verbose` prints.
+- The skill runs it again in step 1.
+
 ## When something is refused
 
 - List every refused operation as a question in step 2's single round, before any check is planned around it: "Q - <operation> refused: grant it for this run, or mark the checks that need it not run?" Recommend granting it when the check is safe.
