@@ -564,11 +564,11 @@ function checkFolder(fs, folder, ids, range) {
       const recs = verify.filter((v) => v.num === r.num && v.ticket === r.file && v.mode === "verification" && v.run).sort((a, b) => b.run.localeCompare(a.run) || b.suffix - a.suffix);
       if (recs.length) withRecords++;
       // The newest candidate in head's history counts (a later run on an older commit does not replace it).
-      // Unusable records (no full Candidate, a commit not in this clone) are reported only when no record is usable.
+      // A malformed Candidate header is always an error; a commit missing from this clone only when no record is usable.
       const shas = [];
       const unusable = [];
       for (const rec of recs) {
-        if (!rec.candidate) { unusable.push([rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"]); continue; }
+        if (!rec.candidate) { at(rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"); continue; }
         let sha;
         try { sha = range.git(["rev-parse", "--verify", "--quiet", `${rec.candidate}^{commit}`]).trim(); }
         catch { unusable.push(["index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`]); continue; }

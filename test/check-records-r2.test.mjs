@@ -296,3 +296,12 @@ test("A1: every marker in one sentence counts; a Ticket path in another folder i
   const dot = run([project((d) => sub(d, "02-verify-abc1234-verification.md", "Ticket: 02-demo.md", "Ticket: ./02-demo.md")), "--records", "tasks/demo"]);
   assert.equal(dot.code, 0, dot.out);
 });
+
+test("C3 --head red: a malformed Candidate header is reported even beside a usable record", () => {
+  const dir = project((d) => writeFileSync(join(d, "02-verify-abc1234-verification-2.md"), readFileSync(join(d, "02-verify-abc1234-verification.md"), "utf8").replace("Candidate: abc1234abc1234abc1234abc1234abc1234abc12", "Candidate: abc1234").replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 02:00")));
+  spawnSync("git", ["-C", dir, "init", "-q"]);
+  spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "x"]);
+  const r = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /02-verify-abc1234-verification-2\.md: --head: the header needs exactly one `Candidate: <full 40-character sha>`/);
+});
