@@ -21,6 +21,6 @@ Each message names the file, the line or row, and what to write.
 
 ## Adding it, after approval
 
-- Copy the script to where the project keeps its scripts (for example `scripts/check-docs.mjs`), add a script that runs it on the repo root (for example `check:docs`), and add that script as a step of the gate. Name the new step in the gate row and give it a baseline row.
+- Copy the script to where the project keeps its scripts (for example `scripts/check-docs.mjs`), add a script that runs it on the repo root (for example `check:docs`), and add that script as a step of the gate. Name the new step in the gate row and give it a baseline row. If a linter or typechecker covers the copied script (a typed lint over all `.mjs`, a `tsconfig` that includes it), add the script to that tool's ignore list with a comment naming its source (setup-project's docs check); this is part of the docs-check change, not an edit outside it.
 - Greenfield: copy the script now; the ticket that creates the gate adds the step.
 - Run it once after writing the outputs. Done only when it exits 0, or, in greenfield, when every failure it reports is that the gate does not exist yet.

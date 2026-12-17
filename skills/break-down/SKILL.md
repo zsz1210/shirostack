@@ -25,11 +25,11 @@ Done when the reply states "already built" with where and asks the user, or "1 t
 
 ## 3. Draw slices and dependencies
 
-For each ticket, write the title, the behavior delivered, the criteria it covers, the expected write paths (file level), Blocked by, and the door (one-way or two-way) with its blast radius. Write Blocked by only when the other ticket truly blocks it. When the change is mechanical and codebase-wide (a rename, a shared type change), read [references/wide-changes.md](references/wide-changes.md) first. Run the checks in [references/ticket-checks.md](references/ticket-checks.md), also for a single ticket.
+For each ticket, write the title, the behavior delivered, the criteria it covers, the expected write paths (file level), Blocked by, and the door (one-way or two-way) with its blast radius. Write Blocked by only when the other ticket truly blocks it. When the change is mechanical and codebase-wide (a rename, a shared type change), read [references/wide-changes.md](references/wide-changes.md) first. Give every named manual check its own review row (`NNR`, per [references/ticket-index.md](references/ticket-index.md)) and keep the implementing ticket's acceptance to scripted checks; a ticket that writes stored data gets the stored-data probe. Run the checks in [references/ticket-checks.md](references/ticket-checks.md), also for a single ticket.
 
 Fold a criterion that only the whole spec can show into the last real slice, and merge a small ticket into one it is linked to only by shared files; add a separate final ticket only when that check needs work of its own.
 
-Done when every criterion is covered by at least one ticket, every ticket covers at least one criterion and has a runnable or observable check, the graph has no cycle, the numbering is a valid order, and tickets with no dependency path between them have disjoint write paths (compared per file) or an added edge.
+Done when every criterion is covered by at least one ticket, every named manual check has its own review row, every ticket covers at least one criterion and has a runnable or observable check, the graph has no cycle, the numbering is a valid order, and tickets with no dependency path between them have disjoint write paths (compared per file) or an added edge.
 
 ## 4. Ask the user in one round
 
@@ -52,6 +52,6 @@ Done when the index and every ticket exist, the coverage table is complete, and 
 
 ## 6. Hand off
 
-Tell the user that the project's executors implement the tickets, and that a ticket is checked off in the index only under the Done rule in [references/ticket-index.md](references/ticket-index.md): a ready-for-ship verify record with no open must-fix in a ship note, or a signed `User decision:` line. Do not dispatch any ticket.
+Tell the user that the project's executors implement the tickets, and that a ticket is checked off in the index only under the Done rule in [references/ticket-index.md](references/ticket-index.md): a ready-for-ship verify record with no open must-fix in a ship note, or a signed `User decision:` line; a review row only with the Decision owner's `Manual check:` line. Point them to the close-out order in that file. Do not dispatch any ticket.
 
 Done when the reply lists the path of every file written and the frontier: the tickets that can start now.

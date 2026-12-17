@@ -10,7 +10,7 @@ Write one file, `NN-ship-<short sha>.md`, in the spec folder of its tickets unde
 
 ```markdown
 ## Merge risk
-Head: <full sha> · Tickets: <NN, NN> · Verify records: <per ticket: NN <path> (<verification | self-check>, candidate <short sha>, current | stale)> | NN: no verification record
+Head: <full sha> · Tickets: <NN, NN> · Verify records: <per ticket: NN <path> (<verification | self-check>, candidate <short sha>, current | current, record-only commits: <shas> | stale)> | NN: no verification record
 
 **Door:** one-way | two-way
 <reason, with file or command evidence; the ticket's planned door, if different>
@@ -26,7 +26,7 @@ Safety fact: <fact> — proved (<command, result>) | unproven (<why>)
 - independent verification outstanding: <tickets with only a self-check: rerun verify in a fresh session> | none
 - not verified: <inconclusive and not-run criteria> | none
 - open must-fix: <list> | none
-- open spec questions: <record SQn, short text> | none
+- open spec questions: <record SQn, short text, from the index at Head> | none (write an item the index at Head has no row for as `<record> SQn is missing from the index`)
 - independent-model review (one-way door only): recorded (<record>) | waived by the user (<record>) | outstanding: not ready to merge | recommended
 ```
 

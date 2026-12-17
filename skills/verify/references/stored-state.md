@@ -11,6 +11,8 @@ Plan and run all four for every change that writes stored state. Run each on the
 3. Failed read then write: make the read of existing data fail (throw, unreadable, unavailable), then trigger a write. The unread stored value must be unchanged.
 4. Second writer: two instances on one store (two tabs, processes or clients). The second one writes between the first one's read and its write. Nothing the spec promises may be lost. When the store has a single writer by design (a lock, a queue), prove that fact by a run instead.
 
+When the ticket names a stored-data probe (break-down's [ticket-checks.md](../../break-down/references/ticket-checks.md), check 10), rerun it at the candidate with its seed and N, plus its injected `getItem`, `setItem` and lock failures; it is the evidence for "failed read then write" and "second writer", named in their Check cells. A probe that injects no failure does not count for them.
+
 A path that loses data is a fail on the criterion it touches, with the loss named; without a criterion to hang it on, it is a must-fix finding in scope.
 
 ## Record rows
@@ -31,3 +33,4 @@ Independent review waived: <YYYY-MM-DD> <user>: <reason>
 - Write one of the two lines, never both.
 - Ask the user for the report or the waiver in step 2's round. With neither when you write the record, Overall is "independent review outstanding".
 - A review that lists must-fix makes Overall "back to the executor", with those findings under Findings.
+- Convergence: at most 3 review rounds with must-fix. From round 4 on, the review covers only the diff since the last reviewed candidate plus the stored-data probe's result; any must-fix still left goes to the Decision owner, who alone may accept a known limitation or stop the loop (a delegate never does). Record the round number on the review line's Report.

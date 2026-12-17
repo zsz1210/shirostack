@@ -12,9 +12,13 @@ Read this in step 6 with [record-format.md](record-format.md).
 - The header's `Run: <YYYY-MM-DD HH:MM>` is required: the latest record is the one with the latest Run time, then the highest `-N` rerun number. Reruns are numbered -2, -3, … (the first run has no suffix; -0 and -1 fail the check). Two records with the same Run time and rerun number make the latest ambiguous; rerun with a later time.
 - Each section heading appears once. Lines inside code fences, or under a section other than the one that defines them, do not count.
 
+## Manual checks
+
+- A named manual check that break-down gave its own review row (`NNR`) is outside this ticket: do not plan or judge it, and do not mark the criterion inconclusive for it. A manual check still inside the ticket's acceptance is not run by verify (only the Decision owner signs it); record it as not run and say it belongs in a review row.
+
 ## Spec questions
 
-- List under Spec questions every point where the spec is silent, wrong, contradicts itself or describes something that cannot happen in the product (a rule that can never trigger, a criterion that fixes no size or threshold the result depends on). Number them SQ1, SQ2, … uniquely, as `- SQn: <question>`. Write "none" when there are none.
+- List under Spec questions every point where the spec is silent, wrong, contradicts itself or describes something that cannot happen in the product (a rule that can never trigger, a criterion that fixes no size or threshold the result depends on). Read the executor's Record too: a line saying a spec property holds or fails "as expected" where the spec does not say what to expect is a spec question. Number them SQ1, SQ2, … uniquely, as `- SQn: <question> · Recommended: <answer and why>`, so the user or a delegate can accept the recommendation instead of the executor inventing a reading. Write "none" when there are none.
 - A spec question is never a must-fix against the executor and never only a note: it goes to [grill](../../grill/SKILL.md).
 - When the record is added to the repo, each item gets exactly one row in the index's Open spec questions table, with Question `<record file> SQn`, a non-empty Text and a Status (break-down's [ticket-index.md](../../break-down/references/ticket-index.md)).
 
