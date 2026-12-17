@@ -289,8 +289,11 @@ function checkFolder(fs, folder, ids, range) {
       standards: (section(text, "Standards axis")?.value.split(/\s/)[0] || null),
       overall: (text.match(/^Overall:[ \t]*(.*?)[ \t]*$/m) || [])[1] ?? null,
       candidate: candidateOf(text),
-      ticket: ((text.match(/^Ticket:[ \t]*([^·\n]*?)[ \t]*(?:·|$)/m) || [])[1] ?? "").replace(/`/g, "").split("/").pop() || null,
+      ticketPath: ((text.match(/^Ticket:[ \t]*([^·\n]*?)[ \t]*(?:·|$)/m) || [])[1] ?? "").replace(/`/g, "").trim(),
     };
+    // A Ticket path with folders must be this folder's file; a bare file name is read in this folder.
+    v.ticket = !v.ticketPath ? null : !v.ticketPath.includes("/") ? v.ticketPath
+      : posix.dirname(posix.normalize(v.ticketPath).replace(/^\.\//, "")) === posix.normalize(folder).replace(/\/+$/, "") ? posix.basename(v.ticketPath) : v.ticketPath;
     verify.push(v);
     if (!v.run) at(name, 0, "no valid `Run: <YYYY-MM-DD HH:MM>` in the header; reruns cannot be ordered without it");
     const overallCount = (text.match(/^Overall:/gm) ?? []).length;
@@ -493,19 +496,27 @@ function checkFolder(fs, folder, ids, range) {
   // C3: a ship note never calls a listed spec question missing
   for (const s of ships) {
     if (!s.sqLine || !sqRows) continue;
-    // A claim is "<items> is|are missing from the index"; its items are the SQ ids after the last status word before it.
-    for (const claim of s.sqLine.text.matchAll(/([^;]*?)\b(?:is|are)\s+missing\s+from\s+the\s+index/gi)) {
-      const items = claim[1].split(/\b(?:open|sent to grill|decided|missing from the index)\b/i).at(-1);
-      const sqs = [];
-      for (const m of items.matchAll(/\bSQ(\d{1,3})(?:\s*[–-]\s*(?:SQ)?(\d{1,3}))?\b/g)) {
-        const hi = Math.min(Number(m[2] ?? m[1]), Number(m[1]) + 50);
-        for (let k = Number(m[1]); k <= hi; k++) sqs.push(`SQ${k}`);
+    // A claim is "<items> is|are missing from the index"; its items follow the last status word before it. With "is",
+    // only the last item is claimed. Each item belongs to the record named in it or in an earlier item (an exact file
+    // name, or a NN-verify-<sha> prefix meaning every record it starts), else to the note's tickets' latest records.
+    for (const claim of s.sqLine.text.matchAll(/([^;]*?)\b(is|are)\s+missing\s+from\s+the\s+index/gi)) {
+      const items = claim[1].split(/\b(?:open|sent to grill|decided|missing from the index)\b/i).at(-1).replace(/\([^)]*\)/g, " ").split(/,|\band\b/);
+      let recs = s.tickets.map(latestOf).filter(Boolean);
+      const pairs = [];
+      for (const seg of items) {
+        const exact = seg.match(/\b(\d{2}-verify-[0-9a-f]{7,40}-(?:verification|self-check)(?:-\d+)?\.md)/);
+        const prefix = seg.match(/\b(\d{2}-verify-[0-9a-f]{7,40})\b/);
+        if (exact) recs = verify.filter((v) => v.name === exact[1]);
+        else if (prefix) recs = verify.filter((v) => v.name.startsWith(`${prefix[1]}-`));
+        const sqs = [];
+        for (const m of seg.matchAll(/\bSQ(\d{1,3})(?:\s*[–-]\s*(?:SQ)?(\d{1,3}))?\b/g)) {
+          const hi = Math.min(Number(m[2] ?? m[1]), Number(m[1]) + 50);
+          for (let k = Number(m[1]); k <= hi; k++) sqs.push(`SQ${k}`);
+        }
+        if (sqs.length) pairs.push({ recs, sqs });
       }
-      // An exact record file name counts as that record only; a NN-verify-<sha> prefix as every record it starts; none as the note's tickets' latest records.
-      const exact = items.match(/\b(\d{2}-verify-[0-9a-f]{7,40}-(?:verification|self-check)(?:-\d+)?\.md)/);
-      const prefix = items.match(/\b(\d{2}-verify-[0-9a-f]{7,40})\b/);
-      const recs = exact ? verify.filter((v) => v.name === exact[1]) : prefix ? verify.filter((v) => v.name.startsWith(`${prefix[1]}-`)) : s.tickets.map(latestOf).filter(Boolean);
-      const hits = recs.flatMap((v) => sqs.filter((q) => listed(`${v.name} ${q}`)).map((q) => `${v.name} ${q}`));
+      if (/^is$/i.test(claim[2])) pairs.splice(0, pairs.length - 1);
+      const hits = pairs.flatMap(({ recs: rs, sqs }) => rs.flatMap((v) => sqs.filter((q) => listed(`${v.name} ${q}`)).map((q) => `${v.name} ${q}`)));
       if (hits.length) at(s.name, s.sqLine.line, `says spec questions are missing from the index, but index.md has rows for ${hits.join(", ")}; ship reads the index at its head`);
     }
   }
@@ -524,8 +535,14 @@ function checkFolder(fs, folder, ids, range) {
     // An answer is a "Spec OQn ... decided" marker (up to the next . or ;, not "not decided"), or a User decision line naming spec OQn.
     for (const l of section(text, "Record")?.body ?? []) {
       const decision = /^\s*(?:[-*]\s+)?User decision:/.test(l);
-      for (const m of l.matchAll(/\bspec\s+OQ(\d+)\b([^.;]*)/gi)) {
-        if (decision || (/\bdecided\b/i.test(m[2]) && !/\bnot\s+(?:yet\s+)?decided\b/i.test(m[2]))) oqs.add(`spec OQ${m[1]}`);
+      // Each marker's text runs to the next marker or sentence end; a marker followed only by "and" or "," shares the next one's.
+      const marks = [...l.matchAll(/\bspec\s+OQ(\d+)\b([^.;]*?)(?=\bspec\s+OQ\d|[.;]|$)/gi)].map((m) => ({ id: m[1], said: m[2] }));
+      let next = false;
+      for (let k = marks.length - 1; k >= 0; k--) {
+        const said = marks[k].said;
+        const answered = decision || (/^[\s,&]*(?:and)?[\s,&]*$/i.test(said) ? next : /\bdecided\b/i.test(said) && !/\bnot\s+(?:yet\s+)?decided\b/i.test(said));
+        if (answered) oqs.add(`spec OQ${marks[k].id}`);
+        next = answered;
       }
     }
     for (const key of oqs) {
@@ -545,13 +562,17 @@ function checkFolder(fs, folder, ids, range) {
       // Of the ticket's own Mode verification records, the latest whose candidate is in head's history counts.
       const recs = verify.filter((v) => v.num === r.num && v.ticket === r.file && v.mode === "verification" && v.run).sort((a, b) => b.run.localeCompare(a.run) || b.suffix - a.suffix);
       if (recs.length) withRecords++;
+      // The newest candidate in head's history counts (a later run on an older commit does not replace it).
+      const shas = [];
       for (const rec of recs) {
-        if (!rec.candidate) { at(rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"); break; }
+        if (!rec.candidate) { at(rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"); continue; }
         let sha;
         try { sha = range.git(["rev-parse", "--verify", "--quiet", `${rec.candidate}^{commit}`]).trim(); }
-        catch { at("index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`); break; }
-        if (anc(sha, range.head)) { full.set(sha, [...(full.get(sha) ?? []), r.num]); break; }
+        catch { at("index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`); continue; }
+        if (anc(sha, range.head)) shas.push(sha);
       }
+      const top = shas.find((x) => !shas.some((y) => y !== x && anc(x, y)));
+      if (top) full.set(top, [...(full.get(top) ?? []), r.num]);
     }
     if (withRecords && !full.size) at("index.md", 0, `--head ${range.label}: no verified candidate of this folder is in its history, so nothing after a candidate can be checked`);
     const inHead = [...full.keys()];
@@ -565,7 +586,7 @@ function checkFolder(fs, folder, ids, range) {
         const [commit, ...parents] = line.split(" ");
         // A merge is compared with its candidate-side parent, so code from the other side or a conflict resolution shows.
         const base = parents.length > 1 ? (parents.find((p) => p === c || anc(c, p)) ?? parents[0]) : parents[0];
-        const names = range.git(["diff-tree", "-r", "-z", "--no-renames", "--name-only", "--no-commit-id", base, commit]).split("\0").filter(Boolean);
+        const names = range.git(["diff-tree", "-r", "-z", "--no-renames", "--name-only", "--no-commit-id", ...(base ? [base, commit] : ["--root", commit])]).split("\0").filter(Boolean);
         const fl = names.filter((p) => !p.startsWith(prefix) && !feedbackRecord(p));
         if (fl.length) bad.set(commit, fl);
       }

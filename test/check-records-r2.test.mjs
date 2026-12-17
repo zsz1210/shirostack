@@ -271,3 +271,25 @@ test("A1: each spec OQ marker is read on its own; a date in a citation is not a 
   const list = run([project((d) => { answerOq(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | sent to grill |\n| spec OQ2 | decided in the Records of tickets 01 (levels 01–06) and 03 (words) | decided (see text) |"); }), "--records", "tasks/demo"]);
   assert.equal(list.code, 0, list.out);
 });
+
+// Round 2 review 3 fixes
+test("C3: 'is missing' claims only the last item, and each item keeps its own record", () => {
+  const single = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("01-verify-abc1234 SQ1 (stuck), 02-verify-abc1234 SQ7 is missing from the index"))), "--records", "tasks/demo"]);
+  assert.equal(single.code, 0, single.out);
+  const grouped = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("02-verify-abc1234 SQ7 and 01-verify-abc1234 SQ1 are missing from the index"))), "--records", "tasks/demo"]);
+  assert.equal(grouped.code, 1, grouped.out);
+  assert.match(grouped.out, /has rows for 01-verify-abc1234-verification\.md SQ1;/);
+});
+test("A1: every marker in one sentence counts; a Ticket path in another folder is not this ticket", () => {
+  const both = run([project((d) => { appendFileSync(join(d, "03-demo.md"), "- User decision: 2026-12-17 alice: spec OQ2 and spec OQ3: use blue.\n"); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | sent to grill |\n| spec OQ2 | Blue | decided (03 Record) |"); }), "--records", "tasks/demo"]);
+  assert.equal(both.code, 1, both.out);
+  assert.match(both.out, /answers spec OQ3 in its Record, but Open spec questions has no/);
+  const shared = run([project((d) => appendFileSync(join(d, "03-demo.md"), "- Spec OQ2 and spec OQ3 decided: blue.\n")), "--records", "tasks/demo"]);
+  assert.match(shared.out, /answers spec OQ2/);
+  assert.match(shared.out, /answers spec OQ3/);
+  const other = run([project((d) => sub(d, "02-verify-abc1234-verification.md", "Ticket: 02-demo.md", "Ticket: tasks/other/02-demo.md")), "--records", "tasks/demo"]);
+  assert.equal(other.code, 1, other.out);
+  assert.match(other.out, /name ticket tasks\/other\/02-demo\.md in their `Ticket:` field, not 02-demo\.md/);
+  const same = run([project((d) => sub(d, "02-verify-abc1234-verification.md", "Ticket: 02-demo.md", "Ticket: tasks/demo/02-demo.md")), "--records", "tasks/demo"]);
+  assert.equal(same.code, 0, same.out);
+});
