@@ -442,19 +442,23 @@ function checkFolder(fs, folder, ids, range) {
   const MC = /^\s*(?:[-*]\s+)?Manual check:/;
   for (const r of rows) {
     const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
-    if (text === null) continue;
+    if (text === null) { if (r.review && r.done) at("index.md", r.line, `review row ${r.num} is ticked, but ${r.file ? `its ticket file ${r.file} is missing` : "it has no link to its own ticket file"}`); continue; }
     const acc = section(text, "Acceptance checks");
     const named = (acc?.body ?? []).map((l, k) => ({ l, line: acc.offset + k + 1 })).filter((x) => MC.test(x.l));
     if (!r.review && named.length) {
       at(r.file, named[0].line, `${r.done ? "is ticked and " : ""}its acceptance names a manual check ("${named[0].l.trim().slice(0, 60)}"); give each manual check its own review row (\`${r.num}R\`, Blocked by ${r.num}, owner Decision owner) and keep only scripted checks here`);
     }
     if (!r.review || !r.done) continue;
+    // Every dated Manual check line must be the Decision owner's, on a real date; "pending" notes are not signatures.
     const signed = (section(text, "Record")?.body ?? []).filter((l) => MC.test(l))
       .map((l) => l.replace(MC, "").trim().match(/^(\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/)).filter(Boolean);
     const where = (msg) => at("index.md", r.line, `review row ${r.num} is ticked, but ${msg}`);
+    const badDate = signed.find((m) => !validTime(`${m[1]} 00:00`));
+    const other = signed.find((m) => m[2] !== ownerName);
     if (!ownerName) where(signerProblem("", ids, "waiver"));
     else if (!signed.length) where(`${r.file} has no \`Manual check: <YYYY-MM-DD> ${ownerName}: <result>\` line in its \`## Record\``);
-    else if (!signed.some((m) => m[2] === ownerName)) where(`its \`Manual check:\` line is signed by "${signed[0][2]}"; only the Decision owner "${ownerName}" signs a manual check, never a delegate`);
+    else if (other) where(`a \`Manual check:\` line is signed by "${other[2]}"; only the Decision owner "${ownerName}" signs a manual check, never a delegate`);
+    else if (badDate) where(`its \`Manual check:\` line has the impossible date ${badDate[1]}`);
   }
   const frontier = section(index, "Frontier");
   const frontierFirst = (frontier?.body ?? []).map((l) => l.trim()).find(Boolean) ?? frontier?.value ?? "";
@@ -472,13 +476,18 @@ function checkFolder(fs, folder, ids, range) {
   // C3: a ship note never calls a listed spec question missing
   for (const s of ships) {
     if (!s.sqLine || !sqRows) continue;
-    for (const clause of s.sqLine.text.split(";").filter((x) => /\bmissing\b/i.test(x))) {
+    // A claim is "<items> is|are missing from the index"; its items are the SQ ids after the last status word before it.
+    for (const clause of s.sqLine.text.split(";")) {
+      const claim = clause.match(/^(.*?)\b(?:is|are)\s+missing\s+from\s+the\s+index/i);
+      if (!claim) continue;
+      const items = claim[1].split(/\b(?:open|sent to grill|decided)\b/i).at(-1);
       const sqs = [];
-      for (const m of clause.matchAll(/\bSQ(\d+)(?:\s*[–-]\s*(?:SQ)?(\d+))?/g)) {
-        for (let k = Number(m[1]); k <= Number(m[2] ?? m[1]); k++) sqs.push(`SQ${k}`);
+      for (const m of items.matchAll(/\bSQ(\d{1,3})(?:\s*[–-]\s*(?:SQ)?(\d{1,3}))?\b/g)) {
+        const hi = Math.min(Number(m[2] ?? m[1]), Number(m[1]) + 50);
+        for (let k = Number(m[1]); k <= hi; k++) sqs.push(`SQ${k}`);
       }
-      const named = clause.match(/\b(\d{2}-verify-[0-9a-f]{7,40})/);
-      const recs = named ? verify.filter((v) => v.name.startsWith(named[1])) : s.tickets.map(latestOf).filter(Boolean);
+      const named = items.match(/\b(\d{2}-verify-[0-9a-f]{7,40})/);
+      const recs = named ? [verify.filter((v) => v.name.startsWith(named[1]) && v.run).sort((a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix).at(-1)].filter(Boolean) : s.tickets.map(latestOf).filter(Boolean);
       const hits = recs.flatMap((v) => sqs.filter((q) => listed(`${v.name} ${q}`)).map((q) => `${v.name} ${q}`));
       if (hits.length) at(s.name, s.sqLine.line, `says spec questions are missing from the index, but index.md has rows for ${hits.join(", ")}; ship reads the index at its head`);
     }
@@ -495,13 +504,16 @@ function checkFolder(fs, folder, ids, range) {
     const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
     if (text === null) continue;
     const oqs = new Set();
+    // An answer is "Spec OQn ... decided" (not "not decided"), or a User decision line naming spec OQn.
     for (const l of section(text, "Record")?.body ?? []) {
-      if (!/\b(decided|answer(?:ed|s)?)\b/i.test(l)) continue;
-      for (const m of l.matchAll(/\bOQ(\d+)\b/g)) oqs.add(`spec OQ${m[1]}`);
+      const decision = /^\s*(?:[-*]\s+)?User decision:/.test(l);
+      if (!decision && !(/\bdecided\b/i.test(l) && !/\bnot\s+(?:yet\s+)?decided\b/i.test(l))) continue;
+      for (const m of l.matchAll(/\bspec\s+OQ(\d+)\b/gi)) oqs.add(`spec OQ${m[1]}`);
     }
     for (const key of oqs) {
       const row = sqRows?.find((x) => unquote(x.cells[qCol]).toLowerCase() === key.toLowerCase());
-      const cites = row && new RegExp(`\\b${esc(r.num)}\\b|${esc(r.file)}`).test(row.cells.join(" "));
+      // A citation names the ticket: "NN Record", "ticket(s) ... NN" or its file name.
+      const cites = row && new RegExp(`\\b${esc(r.num)} Record\\b|\\btickets?\\b[^|]*?\\b${esc(r.num)}\\b|${esc(r.file)}`, "i").test(row.cells.join(" | "));
       if (!row) at("index.md", sq?.line ?? 0, `${r.file} answers ${key} in its Record, but Open spec questions has no \`${key}\` row; add it citing ticket ${r.num}`);
       else if (!cites) at("index.md", row.line, `${r.file} answers ${key} in its Record, but the \`${key}\` row does not cite ticket ${r.num}`);
     }
@@ -511,25 +523,30 @@ function checkFolder(fs, folder, ids, range) {
   if (range) {
     const full = new Map();
     for (const r of rows.filter((x) => !x.review)) {
-      const c = latestOf(r.num)?.candidate;
-      if (!c) continue;
+      // The ticket's latest Mode verification record counts; self-checks never stand for a candidate.
+      const rec = verify.filter((v) => v.num === r.num && v.mode === "verification" && v.run).sort((a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix).at(-1);
+      if (!rec) continue;
+      if (!rec.candidate) { at(rec.name, 0, "--head: the header has no `Candidate: <full sha>`, so the commits after it cannot be checked"); continue; }
       let sha;
-      try { sha = range.git(["rev-parse", "--verify", "--quiet", `${c}^{commit}`]).trim(); }
-      catch { at("index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${c} is not a commit in this repository`); continue; }
+      try { sha = range.git(["rev-parse", "--verify", "--quiet", `${rec.candidate}^{commit}`]).trim(); }
+      catch { at("index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`); continue; }
       full.set(sha, [...(full.get(sha) ?? []), r.num]);
     }
     const anc = (a, b) => { try { range.git(["merge-base", "--is-ancestor", a, b]); return true; } catch { return false; } };
     const inHead = [...full.keys()].filter((x) => anc(x, range.head));
+    if (full.size && !inHead.length) at("index.md", 0, `--head ${range.label}: no verified candidate of this folder is in its history, so nothing after a candidate can be checked`);
     const newest = inHead.filter((x) => !inHead.some((y) => y !== x && anc(x, y)));
     const prefix = `${posix.normalize(folder).replace(/\/+$/, "")}/`;
     // A feedback record beside the spec folder may get its Fixed: line in the record commit (feedback skill).
     const feedbackRecord = (p) => posix.dirname(p) === posix.dirname(prefix.slice(0, -1)) && /^\d{8}-feedback(?:-\d+)?\.md$/.test(posix.basename(p));
     for (const c of newest) {
+      // NUL-separated names, no rename detection; --cc lists what a merge changed against every parent (conflict resolutions).
+      const out = range.git(["log", "--no-renames", "--cc", "--name-only", "-z", "--format=%x01%H", `${c}..${range.head}`]);
       const bad = new Map();
-      let commit = null;
-      for (const l of range.git(["log", "--no-merges", "--format=@%H", "--name-only", `${c}..${range.head}`]).split("\n").map((x) => x.trim()).filter(Boolean)) {
-        if (l.startsWith("@")) commit = l.slice(1);
-        else if (!l.startsWith(prefix) && !feedbackRecord(l)) bad.set(commit, [...(bad.get(commit) ?? []), l]);
+      for (const chunk of out.split("\x01").filter(Boolean)) {
+        const [commit, ...names] = chunk.split(/[\0\n]/).map((x) => x.trim()).filter(Boolean);
+        const fl = names.filter((p) => !p.startsWith(prefix) && !feedbackRecord(p));
+        if (fl.length) bad.set(commit, fl);
       }
       for (const [k, fl] of bad) at("index.md", 0, `--head ${range.label}: commit ${k.slice(0, 12)} after ticket ${full.get(c).join(", ")}'s verified candidate ${c.slice(0, 12)} changes ${fl.slice(0, 3).join(", ")}${fl.length > 3 ? ` and ${fl.length - 3} more` : ""}, outside ${prefix}; only record commits (this folder, or a feedback record beside it) may follow the candidate, so rerun verify on the new candidate`);
     }

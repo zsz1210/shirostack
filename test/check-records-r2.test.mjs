@@ -49,7 +49,7 @@ test("C2: a Manual check line outside Acceptance checks does not make a review r
 test("C2 red: a ticked review row signed by a delegate", () => {
   const r = run([project((d) => review(d, { record: "- Manual check: 2026-12-17 coordinator (delegated by alice, AGENTS.md): looks right." })), "--records", "tasks/demo"]);
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /review row 01R is ticked, but its `Manual check:` line is signed by "coordinator \(delegated by alice, AGENTS\.md\)"; only the Decision owner "alice" signs a manual check/);
+  assert.match(r.out, /review row 01R is ticked, but a `Manual check:` line is signed by "coordinator \(delegated by alice, AGENTS\.md\)"; only the Decision owner "alice" signs a manual check/);
 });
 for (const [what, record] of [["only a pending line", "- Manual check: pending."], ["only a User decision line", "- User decision: 2026-12-17 alice: accept without the screenshot."]]) {
   test(`C2 red: a ticked review row with ${what}`, () => {
@@ -82,12 +82,12 @@ test("C3 red: a ship note calls a listed spec question missing", () => {
   assert.match(r.out, /43-ship-abc1234\.md:5: says spec questions are missing from the index, but index\.md has rows for 01-verify-abc1234-verification\.md SQ1/);
 });
 test("C3 red: a range naming the record (SQ1–SQ2) is expanded", () => {
-  const r = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("spec OQ1 open; 01-verify-abc1234 SQ1–SQ2 are missing from the index."))), "--records", "tasks/demo"]);
+  const r = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("spec OQ1 open; 01-verify-abc1234 SQ2–SQ1 and SQ1–SQ2 are missing from the index."))), "--records", "tasks/demo"]);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /has rows for 01-verify-abc1234-verification\.md SQ1;/);
 });
 test("C3 green: listing an open question, or calling an unlisted one missing, is not a contradiction", () => {
-  const r = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("01-verify-abc1234 SQ1 sent to grill; record SQ7 is missing from the index."))), "--records", "tasks/demo"]);
+  const r = run([project((d) => writeFileSync(join(d, "43-ship-abc1234.md"), note("01-verify-abc1234 SQ1 sent to grill, SQ7 is missing from the index; SQ1: missing save data after reload"))), "--records", "tasks/demo"]);
   assert.equal(r.code, 0, r.out);
 });
 
@@ -188,4 +188,38 @@ test("A2: a legacy folder beside a current one: only the current one is checked"
   assert.equal(errors(r.out).length, 1, r.out);
   assert.match(r.out, /tasks\/demo\/index\.md:\d+: every ticket row is ticked/);
   assert.match(r.out, /1 spec folder\(s\) checked, 1 legacy not checked/);
+});
+
+// Round 2 review fixes
+test("C2 red: a ticked review row whose ticket file is missing", () => {
+  const r = run([project((d) => addRow(d, "| 01R | [AC1 screenshot review](01R-gone.md) | 01 | two-way | [x] |")), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /review row 01R is ticked, but its ticket file 01R-gone\.md is missing/);
+});
+test("C2 red: an owner signature does not cover a delegate's, and dates must be real", () => {
+  const both = run([project((d) => review(d, { record: "- Manual check: 2026-12-17 alice: ok.\n- Manual check: 2026-12-18 coordinator (delegated by alice, AGENTS.md): ok." })), "--records", "tasks/demo"]);
+  assert.equal(both.code, 1, both.out);
+  assert.match(both.out, /signed by "coordinator \(delegated by alice, AGENTS\.md\)"/);
+  const date = run([project((d) => review(d, { record: "- Manual check: 2026-99-99 alice: ok." })), "--records", "tasks/demo"]);
+  assert.equal(date.code, 1, date.out);
+  assert.match(date.out, /impossible date 2026-99-99/);
+});
+test("C3 red: only the upper end of a range listed still counts", () => {
+  const r = run([project((d) => {
+    sub(d, "01-verify-abc1234-verification.md", "- SQ1: rule 6 stuck can never be reached in play (exhaustive search).", "- SQ1: a.\n- SQ2: b.");
+    sub(d, "index.md", "| 01-verify-abc1234-verification.md SQ1 | Stuck can never happen | sent to grill |", "| 01-verify-abc1234-verification.md SQ1 | a | sent to grill |\n| 01-verify-abc1234-verification.md SQ2 | b | sent to grill |");
+    writeFileSync(join(d, "43-ship-abc1234.md"), note("record SQ3–SQ2 and SQ0–SQ2 are missing from the index."));
+  }), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /has rows for 01-verify-abc1234-verification\.md SQ1, 01-verify-abc1234-verification\.md SQ2;/);
+});
+test("A1: 'not decided' is no answer; a User decision naming spec OQn is; a date is no citation", () => {
+  const notYet = run([project((d) => appendFileSync(join(d, "03-demo.md"), "- Spec OQ2 is not decided yet.\n")), "--records", "tasks/demo"]);
+  assert.equal(notYet.code, 0, notYet.out);
+  const decision = run([project((d) => appendFileSync(join(d, "03-demo.md"), "- User decision: 2026-12-17 alice: spec OQ2: use blue.\n")), "--records", "tasks/demo"]);
+  assert.equal(decision.code, 1, decision.out);
+  assert.match(decision.out, /03-demo\.md answers spec OQ2 in its Record, but Open spec questions has no/);
+  const date = run([project((d) => { answerOq(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | sent to grill |\n| spec OQ2 | Words | decided (2026-12-03) |"); }), "--records", "tasks/demo"]);
+  assert.equal(date.code, 1, date.out);
+  assert.match(date.out, /row does not cite ticket 03/);
 });

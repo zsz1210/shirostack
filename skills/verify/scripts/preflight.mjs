@@ -3,7 +3,8 @@
 // each operation a verify or feedback run uses, undoes it, and prints one line per operation:
 //   <operation>: allowed
 //   <operation>: refused: <text>
-// Exit 1 when a required operation is refused (0 with --read-only, which only reports).
+// Exit 1 when a required operation is refused. --read-only creates nothing: it tries only git-read and
+// loopback, reports the write operations as refused (not tried) and exits 0.
 // It sees refusals of the process it runs in (sandbox, file system, network); a runner that approves
 // each command separately must also allow the commands it prints with --verbose.
 // Dependency-free: node:* built-ins only. It never writes in the repo's working tree.
@@ -22,11 +23,11 @@ repo        project root, a git repository (default: current directory)
 --server    the project's local server or test runner command; started in the throwaway worktree
             (or scratch), allowed when it is still running after --server-wait ms (default 3000)
 --check     another operation the run needs, as name=command, run in the scratch folder; allowed on exit 0
---read-only report every operation but exit 0 (a deliberate read-only review run)
+--read-only try only git-read and loopback, report every write operation as refused (not tried), exit 0
 --verbose   print each command before its result line
 
-Operations: scratch-write, copy (cp -R), worktree (git worktree add/remove), git-status and git-stage
-(inside the throwaway worktree), loopback (listen on 127.0.0.1), then server and each --check.
+Operations: git-read (the candidate through git), loopback (listen on 127.0.0.1), scratch-write, copy (cp -R),
+worktree (git worktree add/remove), git-status and git-stage (inside the throwaway worktree), then server and each --check.
 Exit codes: 0 every operation allowed (or --read-only), 1 an operation refused, 2 usage error.`;
 
 class UsageError extends Error {}
@@ -70,43 +71,54 @@ async function main() {
     console.log(r.ok ? `${name}: allowed` : `${name}: refused: ${oneLine(r.text)}`);
   };
   const repo = resolve(o.repo);
-  let box;
-  try { mkdirSync(o.scratch, { recursive: true }); box = mkdtempSync(join(o.scratch, "preflight-")); }
-  catch (e) { record("scratch-write", `mkdir ${o.scratch}`, { ok: false, text: e.message }); return finish(o, results); }
+  const scratch = resolve(o.scratch);
+  // Reading the candidate through git is all a read-only run does.
+  record("git-read", `git -C ${repo} cat-file -e ${o.rev}^{commit}`, run("git", ["-C", repo, "cat-file", "-e", `${o.rev}^{commit}`]));
+  record("loopback", "listen on 127.0.0.1:0", await listen());
+  if (o.readOnly) {
+    // A read-only run creates nothing: the write operations are reported as not tried.
+    for (const name of ["scratch-write", "copy", "worktree", "git-status", "git-stage", ...(o.server ? ["server"] : []), ...o.checks.map((c) => c.name)]) {
+      record(name, null, { ok: false, text: "read-only run (not tried)" });
+    }
+    return finish(o, results);
+  }
+  let box = null;
+  try { mkdirSync(scratch, { recursive: true }); box = mkdtempSync(join(scratch, "preflight-")); }
+  catch (e) { record("scratch-write", `mkdir ${scratch}`, { ok: false, text: e.message }); }
+  const wt = box && join(box, "worktree");
+  let added = false;
   try {
-    // 1. Write and delete a file in scratch.
-    try { writeFileSync(join(box, "probe.txt"), "probe\n"); rmSync(join(box, "probe.txt")); record("scratch-write", `write and delete ${box}/probe.txt`, { ok: true }); }
-    catch (e) { record("scratch-write", `write ${box}/probe.txt`, { ok: false, text: e.message }); }
-    // 2. Copy a folder tree with cp -R.
-    try { mkdirSync(join(box, "tree/sub"), { recursive: true }); writeFileSync(join(box, "tree/sub/f.txt"), "f\n"); } catch { /* reported by copy */ }
-    record("copy", `cp -R ${box}/tree ${box}/tree-copy`, run("cp", ["-R", join(box, "tree"), join(box, "tree-copy")]));
-    // 3. Throwaway worktree of the candidate, git status and staging inside it, then remove it.
-    const wt = join(box, "worktree");
-    const add = run("git", ["-C", repo, "worktree", "add", "--detach", wt, o.rev]);
-    record("worktree", `git -C ${repo} worktree add --detach ${wt} ${o.rev}`, add);
-    if (add.ok) {
+    if (box) {
+      try { writeFileSync(join(box, "probe.txt"), "probe\n"); rmSync(join(box, "probe.txt")); record("scratch-write", `write and delete ${box}/probe.txt`, { ok: true }); }
+      catch (e) { record("scratch-write", `write ${box}/probe.txt`, { ok: false, text: e.message }); }
+      try { mkdirSync(join(box, "tree/sub"), { recursive: true }); writeFileSync(join(box, "tree/sub/f.txt"), "f\n"); } catch { /* reported by copy */ }
+      record("copy", `cp -R ${box}/tree ${box}/tree-copy`, run("cp", ["-R", join(box, "tree"), join(box, "tree-copy")]));
+      const add = run("git", ["-C", repo, "worktree", "add", "--detach", wt, o.rev]);
+      added = add.ok;
+      record("worktree", `git -C ${repo} worktree add --detach ${wt} ${o.rev}`, add);
+    } else {
+      for (const name of ["copy", "worktree"]) record(name, null, { ok: false, text: "needs the scratch folder, which was refused" });
+    }
+    if (added) {
       record("git-status", `git -C ${wt} status --porcelain`, run("git", ["-C", wt, "status", "--porcelain"]));
       let stage;
       try { writeFileSync(join(wt, ".preflight-probe"), "probe\n"); stage = run("git", ["-C", wt, "add", ".preflight-probe"]); }
       catch (e) { stage = { ok: false, text: e.message }; }
       record("git-stage", `git -C ${wt} add .preflight-probe`, stage);
     } else {
-      record("git-status", null, { ok: false, text: "needs the throwaway worktree, which was refused" });
-      record("git-stage", null, { ok: false, text: "needs the throwaway worktree, which was refused" });
+      for (const name of ["git-status", "git-stage"]) record(name, null, { ok: false, text: "needs the throwaway worktree, which was refused" });
     }
-    // 4. Listen on loopback, then close.
-    record("loopback", "listen on 127.0.0.1:0", await listen());
-    // 5. The project's server or test runner, started and stopped.
-    if (o.server) record("server", o.server, await server(o.server, existsSync(wt) ? wt : box, o.serverWait));
-    // 6. Other operations the run needs.
-    for (const c of o.checks) record(c.name, c.command, run(c.command, [], { cwd: box, shell: true }));
-    if (existsSync(wt)) {
+    if (o.server) record("server", o.server, box ? await server(o.server, added ? wt : box, o.serverWait) : { ok: false, text: "needs the scratch folder, which was refused" });
+    for (const c of o.checks) record(c.name, c.command, box ? run(c.command, [], { cwd: box, shell: true }) : { ok: false, text: "needs the scratch folder, which was refused" });
+  } finally {
+    if (added) {
       const rm = run("git", ["-C", repo, "worktree", "remove", "--force", wt]);
       if (!rm.ok) record("worktree-remove", `git -C ${repo} worktree remove --force ${wt}`, rm);
     }
-  } finally {
-    try { rmSync(box, { recursive: true, force: true }); } catch { /* scratch left behind; named below */ }
-    if (existsSync(box)) console.log(`note: could not remove ${box}`);
+    if (box) {
+      try { rmSync(box, { recursive: true, force: true }); } catch { /* named below */ }
+      if (existsSync(box)) console.log(`note: could not remove ${box}`);
+    }
   }
   return finish(o, results);
 }

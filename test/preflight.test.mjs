@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const script = fileURLToPath(new URL("../skills/verify/scripts/preflight.mjs", import.meta.url));
@@ -24,8 +24,8 @@ git("add", "."); git("commit", "-qm", "init");
 test("every operation allowed in a git repository: one line each, exit 0, nothing left behind", () => {
   const r = run([repo, "--scratch", scratch]);
   assert.equal(r.code, 0, r.out);
-  assert.deepEqual(lines(r.out), ["scratch-write: allowed", "copy: allowed", "worktree: allowed", "git-status: allowed", "git-stage: allowed", "loopback: allowed"]);
-  assert.match(r.out, /^preflight: 6 allowed, 0 refused\. OK$/m);
+  assert.deepEqual(lines(r.out), ["git-read: allowed", "loopback: allowed", "scratch-write: allowed", "copy: allowed", "worktree: allowed", "git-status: allowed", "git-stage: allowed"]);
+  assert.match(r.out, /^preflight: 7 allowed, 0 refused\. OK$/m);
   assert.deepEqual(readdirSync(scratch), []);
   assert.equal(git("worktree", "list").stdout.trim().split("\n").length, 1);
   assert.equal(git("status", "--porcelain").stdout, "");
@@ -38,13 +38,30 @@ test("no git repository: worktree refused with its text, git-status and git-stag
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /^worktree: refused: exit 128: .*not a git repository/m);
   assert.match(r.out, /^git-status: refused: needs the throwaway worktree, which was refused$/m);
-  assert.match(r.out, /^preflight: 3 allowed, 3 refused \(worktree, git-status, git-stage\)\. FAIL$/m);
+  assert.match(r.out, /^preflight: 3 allowed, 4 refused \(git-read, worktree, git-status, git-stage\)\. FAIL$/m);
 });
 
-test("--read-only reports refusals and exits 0", () => {
-  const r = run([join(tmp, "plain"), "--scratch", scratch, "--read-only"]);
+test("--read-only creates nothing, reports write operations as not tried, exits 0", () => {
+  const ro = join(tmp, "ro-scratch");
+  const r = run([repo, "--scratch", ro, "--read-only", "--check", "touch=touch x"]);
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /3 refused .*\(read-only run: reported, not failed\)\. OK$/m);
+  assert.match(r.out, /^git-read: allowed$/m);
+  assert.match(r.out, /^worktree: refused: read-only run \(not tried\)$/m);
+  assert.match(r.out, /^touch: refused: read-only run \(not tried\)$/m);
+  assert.match(r.out, /\(read-only run: reported, not failed\)\. OK$/m);
+  assert.equal(existsSync(ro), false);
+  assert.equal(git("worktree", "list").stdout.trim().split("\n").length, 1);
+});
+
+test("a relative --scratch resolves against the current directory, not the repo; a refused scratch still reports every operation", () => {
+  const r = spawnSync(process.execPath, [script, repo, "--scratch", "rel-scratch", "--check", "x=true"], { encoding: "utf8", cwd: tmp });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(existsSync(join(repo, "rel-scratch")), false);
+  writeFileSync(join(tmp, "a-file"), "x\n");
+  const bad = run([repo, "--scratch", join(tmp, "a-file", "sub"), "--check", "x=true", "--server", "true"]);
+  assert.equal(bad.code, 1, bad.out);
+  for (const op of ["scratch-write", "copy", "worktree", "git-status", "git-stage", "server", "x"]) assert.match(bad.out, new RegExp(`^${op}: refused: `, "m"));
+  assert.match(bad.out, /^loopback: allowed$/m);
 });
 
 test("--check: exit 0 is allowed, anything else refused with its output", () => {

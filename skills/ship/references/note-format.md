@@ -26,7 +26,7 @@ Safety fact: <fact> — proved (<command, result>) | unproven (<why>)
 - independent verification outstanding: <tickets with only a self-check: rerun verify in a fresh session> | none
 - not verified: <inconclusive and not-run criteria> | none
 - open must-fix: <list> | none
-- open spec questions: <record SQn, short text, from the index at Head> | none (an item is missing only when the index at Head has no row)
+- open spec questions: <record SQn, short text, from the index at Head> | none (write an item the index at Head has no row for as `<record> SQn is missing from the index`)
 - independent-model review (one-way door only): recorded (<record>) | waived by the user (<record>) | outstanding: not ready to merge | recommended
 ```
 
