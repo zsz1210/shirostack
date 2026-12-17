@@ -211,6 +211,16 @@ function checkFolder(fs, folder, ids) {
       }
     }
   }
+  for (const num of new Set(rows.map((x) => x.num))) {
+    const dup = rows.filter((x) => x.num === num);
+    if (dup.length > 1) at("index.md", dup[1].line, `ticket number ${num} is used by ${dup.length} rows; each ticket has exactly one row`);
+  }
+  // Ticket files (NN-<slug>.md, not records or notes): one file per number.
+  const ticketFiles = files.filter((n) => /^\d{2}-.+\.md$/.test(n) && !/^\d+-(verify|ship)-/.test(n));
+  for (const num of new Set(ticketFiles.map((n) => n.slice(0, 2)))) {
+    const same = ticketFiles.filter((n) => n.startsWith(`${num}-`));
+    if (same.length > 1) at("index.md", 0, `ticket number ${num} has ${same.length} ticket files (${same.join(", ")}); keep one, so rows and records name the same ticket`);
+  }
   const oneWay = (num) => (rows.find((x) => x.num === num)?.door ?? "one-way") === "one-way";
 
   // Open spec questions table
@@ -244,6 +254,7 @@ function checkFolder(fs, folder, ids) {
       spec: (section(text, "Spec axis")?.value.split(/\s/)[0] || null),
       standards: (section(text, "Standards axis")?.value.split(/\s/)[0] || null),
       overall: (text.match(/^Overall:[ \t]*(.*?)[ \t]*$/m) || [])[1] ?? null,
+      ticket: ((text.match(/^Ticket:[ \t]*([^·\n]*?)[ \t]*(?:·|$)/m) || [])[1] ?? "").replace(/`/g, "").split("/").pop() || null,
     };
     verify.push(v);
     if (!v.run) at(name, 0, "no valid `Run: <YYYY-MM-DD HH:MM>` in the header; reruns cannot be ordered without it");
@@ -281,7 +292,10 @@ function checkFolder(fs, folder, ids) {
     // C2: stored-state rows
     const reasons = [];
     const st = section(text, "Stored state");
-    const stored = !st || !/^none$/i.test(st.value);
+    // "none" holds only with no table rows or list items under it; otherwise the section contradicts itself and is read as stored.
+    const noneContent = Boolean(st && /^none$/i.test(st.value) && st.body.some((l) => isRow(l) || /^\s*[-*]\s+\S/.test(l)));
+    if (noneContent) { at(name, st.line, "Stored state says none but has a table or probes under it; name what is stored, or remove the content"); reasons.push("stored state says none but lists stored-state checks"); }
+    const stored = !st || !/^none$/i.test(st.value) || noneContent;
     if (!st) at(name, 0, "no `## Stored state:` section; write `## Stored state: none`, or what is stored with a row per required path");
     else if (stored) {
       const t = tables(st.body, st.offset)[0];
@@ -312,7 +326,7 @@ function checkFolder(fs, folder, ids) {
       const pairs = parts.slice(1).map((x) => { const k = x.indexOf(":"); return k < 0 ? [x, ""] : [x.slice(0, k).trim().toLowerCase(), x.slice(k + 1).trim()]; });
       const f = Object.fromEntries(pairs);
       const dup = [...new Set(pairs.map(([k]) => k).filter((k, i, a) => a.indexOf(k) !== i))];
-      const fam = (f.reviewer?.match(/\(([^)]+)\)\s*$/) || [])[1]?.trim().toLowerCase();
+      const fam = (f.reviewer?.match(/^[^\s(][^(]*\(([^)]+)\)\s*$/) || [])[1]?.trim().toLowerCase();
       const missing = ["reviewer", "implementer", "verifier", "must-fix", "report"].filter((k) => !f[k]);
       if (dup.length) {
         at(name, 0, `review line repeats field(s) ${dup.join(", ")}; write each field once`);
@@ -392,6 +406,8 @@ function checkFolder(fs, folder, ids) {
       continue;
     }
     const recs = verify.filter((v) => v.num === r.num);
+    const foreign = recs.filter((v) => v.ticket !== r.file);
+    if (foreign.length) { where(`verify record(s) ${foreign.map((v) => v.name).join(", ")} name ticket ${foreign[0].ticket ?? "(none)"} in their \`Ticket:\` field, not ${r.file}`); continue; }
     if (!recs.length) { where("it has no verify record and the ticket has no `User decision:` line"); continue; }
     if (recs.some((v) => !v.run)) { where(`its verify records cannot be ordered (${recs.filter((v) => !v.run).map((v) => v.name).join(", ")} has no valid Run time) and the ticket has no \`User decision:\` line`); continue; }
     recs.sort((a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix);
@@ -422,7 +438,8 @@ function main() {
   const o = parseArgs(process.argv.slice(2));
   const fs = makeFs(o.repo, o.rev);
   const agents = fs.read("AGENTS.md");
-  const root = (o.records ?? taskRecordsPointer(agents) ?? "").replace(/\/+$/, "");
+  const raw = o.records ?? taskRecordsPointer(agents) ?? "";
+  const root = raw && posix.normalize(raw).replace(/\/+$/, "");
   if (!root || /^none$/i.test(root)) throw new UsageError("no task-record folder: pass --records, or set the AGENTS.md Task records pointer");
   if (fs.type(root) !== "dir") throw new UsageError(`${root} is not a folder${o.rev ? ` at ${o.rev}` : ""}`);
   const folders = fs.type(`${root}/index.md`) === "file" ? [root]

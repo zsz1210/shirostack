@@ -102,6 +102,12 @@ const redCases = [
   ["red-row-links-other-ticket", 2, /row 01: Ticket link "04-demo\.md" is not this row.s own ticket file/],
   ["red-rerun-suffix-one", 2, /verification-1\.md: rerun number -1 is invalid/],
   ["red-rerun-suffix-zero", 2, /verification-0\.md: rerun number -0 is invalid/],
+  // Fifth review
+  ["red-stored-none-with-table", 3, /Stored state says none but has a table or probes under it/],
+  ["red-stored-none-with-table-no-review", 3, /one-way door that changes stored data, with no `Independent review:`/],
+  ["red-row-other-slug", 2, /name ticket 01-demo\.md in their `Ticket:` field, not 01-other\.md/],
+  ["red-duplicate-row-number", 1, /index\.md:8: ticket number 01 is used by 2 rows/],
+  ["red-reviewer-no-model", 3, /review line is incomplete/],
 ];
 for (const [name, count, pattern] of redCases) {
   test(`${name}: exits 1 with a file and row message`, () => {
@@ -135,6 +141,9 @@ test("--rev reads the committed records, not the working tree", () => {
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /row 01 is ticked/);
   assert.match(r.out, /at HEAD \([0-9a-f]{12}\)/);
+  const dot = run([tmp, "--rev", "HEAD", "--records", "./tasks/demo"]);
+  assert.equal(dot.code, 1, dot.out);
+  assert.match(dot.out, /row 01 is ticked/);
   assert.equal(run([tmp, "--rev", "no-such-rev", "--records", "tasks/demo"]).code, 2);
 });
 

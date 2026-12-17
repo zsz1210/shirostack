@@ -22,6 +22,8 @@ for (const [name, what] of [
   ["green-args-after-dashdash", "`npm run lint -- --max-warnings 0` is lint; flags after -- are script arguments"],
   ["green-status-date", "a date in a status note (2026/12/17, 2026-12-17) is not a test count"],
   ["green-row-no-trailing-pipe", "a baseline row without a trailing pipe is still a row"],
+  ["green-status-exit-code", "an exit code in a status reason is not a test count"],
+  ["green-gate-cjk-list", "a gate row listing steps separated by 、 names each step"],
 ]) {
   test(`${name}: ${what}`, () => {
     const r = run([fixture(name)]);
@@ -47,6 +49,9 @@ const redCases = [
   ["red-npm-test-help", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
   ["red-test-count-labeled", 1, /Status "pass \(tests: 162\)" stores a test count/],
   ["red-test-count-bare", 1, /Status "pass \(162\)" stores a test count/],
+  ["red-test-count-anywhere", 1, /Status "pass \(via npm run check, Tests run: 162, Failures: 0\)" stores a test count/],
+  ["red-gate-newline", 2, /Commands row "gate" does not name gate step `lint`/],
+  ["red-gate-row-fenced-example", 1, /AGENTS\.md:30: Commands row "gate" does not name gate step `check:docs`/],
   ["red-status-word", 1, /:10: row "Unit tests": Status "passing" must be pass, fail, skip, not run, missing or planned/],
 ];
 for (const [name, count, pattern] of redCases) {

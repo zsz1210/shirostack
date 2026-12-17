@@ -11,7 +11,7 @@ Write one file per run, `NN-verify-<short sha>-<mode>.md` (`<mode>` is `verifica
 ```markdown
 # NN - <title>: <verification | self-check> <short sha>
 
-Ticket: <path> · Spec: <path> · Base: <sha> · Candidate: <full sha>
+Ticket: <path to the ticket file the index row links> · Spec: <path> · Base: <sha> · Candidate: <full sha>
 Mode: verification | self-check · Run: <YYYY-MM-DD HH:MM> · Axes: both | partial (<axis> not requested) · Worktree clean at start: yes | no (<what>) · Runner: full | read-only run
 
 ## Spec axis: pass | fail | inconclusive | not requested

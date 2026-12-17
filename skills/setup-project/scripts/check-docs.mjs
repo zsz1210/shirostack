@@ -6,7 +6,8 @@
 //   3. The baseline header is `Date: <YYYY-MM-DD> · Commit: <sha> · Working tree: <clean | dirty: what>`.
 //   4. Every baseline Status follows the status grammar and stores no test count.
 // Supported invocations ([flags] = --silent, -s, --if-present only): npm run [flags] <script> [args], npm test, pnpm|yarn [run] [flags] <script>,
-// bun run <script>. Gate steps are joined with &&; anything else is reported as unsupported.
+// bun run <script>. Gate steps are joined with && or newlines; anything else is reported as unsupported.
+// Fenced code blocks in AGENTS.md and the baseline are ignored.
 // Dependency-free: node:* built-ins only. With --rev it reads one commit through git and writes nothing.
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
@@ -19,7 +20,7 @@ repo   project root (default: current directory)
        (resolved once to a commit; nothing is written)
 
 Reads the gate command from the AGENTS.md Commands row whose Purpose is "gate",
-resolves it to a package.json script, and splits that script on && into steps.
+resolves it to a package.json script, and splits that script on && (or newlines) into steps.
 Supported: npm run [flags] <script>, npm test, pnpm|yarn [run] [flags] <script>, bun run <script>,
 where [flags] is only --silent, -s or --if-present; any other flag before the script is unsupported.
 Exit codes: 0 pass, 1 check failed, 2 usage or read error.`;
@@ -58,6 +59,17 @@ function makeReader(repo, rev) {
   };
   read.label = repo;
   return read;
+}
+
+// Blank every line inside a fenced code block, keeping line numbers, so examples never count as tables or rows.
+function unfence(text) {
+  let fence = null;
+  return text.split("\n").map((l) => {
+    const m = l.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) { if (m && m[1][0] === fence[0] && m[1].length >= fence.length) fence = null; return ""; }
+    if (m) { fence = m[1]; return ""; }
+    return l;
+  }).join("\n");
 }
 
 const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
@@ -140,14 +152,20 @@ function pointer(agents, heading) {
 }
 
 const STATUS = /^(pass|fail|skip|not run|missing|planned)(?:\s+\((.+)\)|:\s+(\S.*))?$/;
-// A count: N/M, "N tests", "tests: N", or a note that is only a number. Dates (2026-12-17, 2026/12/17) are removed first.
-const COUNT_WORDS = "tests?|specs?|cases?|files?|suites?|assertions?|passed|failed|passing|failing|skipped|checks?";
-const COUNT = new RegExp(`\\d+\\s*\\/\\s*\\d+|\\b\\d+\\s+(?:${COUNT_WORDS})\\b|\\b(?:${COUNT_WORDS})\\s*[:=]?\\s*\\d+|\\(\\s*\\d+\\s*\\)|:\\s*\\d+\\s*$`, "i");
-const hasCount = (status) => COUNT.test(status.replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ""));
+// A count: N/M, a number next to a count word in either order ("162 tests", "Tests run: 162", "Failures: 0"),
+// or a note that is only a number ("pass (162)"). Dates and exit codes are removed first; they are not counts.
+const COUNT_WORDS = "tests?|specs?|cases?|files?|suites?|assertions?|passed|failed|passing|failing|skipped|pending|todo|checks?|failures?|errors?";
+const COUNT = new RegExp(`\\d+\\s*\\/\\s*\\d+|\\b\\d+\\s+(?:${COUNT_WORDS})\\b|\\b(?:${COUNT_WORDS})(?:\\s+(?:run|ran|total|executed))?\\s*[:=]?\\s*\\d+`, "i");
+const ONLY_NUMBER = /^\w+(?: \w+)?(?:\s*\(\s*\d+\s*\)|:\s*\d+)$/;
+const hasCount = (status) => {
+  const s = status.replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, "").replace(/\bexit(?:\s+(?:code|status))?\s*[:=]?\s*\d+/gi, "");
+  return COUNT.test(s) || ONLY_NUMBER.test(status);
+};
 
 function checkDocs(read) {
   const problems = [];
-  const agents = read("AGENTS.md");
+  const agentsRaw = read("AGENTS.md");
+  const agents = agentsRaw === null ? null : unfence(agentsRaw);
   if (agents === null) return ["AGENTS.md: file not found; the gate row lives in its Commands table"];
   const pkgText = read("package.json");
   if (pkgText === null) return ["package.json: file not found; this check reads the gate steps from its scripts"];
@@ -170,19 +188,20 @@ function checkDocs(read) {
     return [`AGENTS.md:${gateRow.line}: Commands row "gate": package.json scripts.${gate.script} is ${gateScript === undefined ? "missing" : `a ${typeof gateScript}, not a string`}`];
   }
   const steps = [];
-  for (const part of gateScript.split("&&").map((s) => s.trim())) {
+  for (const part of gateScript.split(/&&|\r?\n/).map((s) => s.trim()).filter(Boolean)) {
     const p = parseInvocation(part);
     if (p.error) problems.push(`package.json: scripts.${gate.script} step \`${part.slice(0, 60)}\` ${p.error}; unsupported: make it a script and call it with \`npm run <script>\``);
     else steps.push(p.script);
   }
-  const rowTokens = new Set(gateRow.cells.slice(1).join(" ").split(/[\s,;`|()]+/).map((x) => x.replace(/\.+$/, "")).filter(Boolean));
+  const rowTokens = new Set(gateRow.cells.slice(1).join(" ").split(/[\s,;`|()、，；。]+/).map((x) => x.replace(/\.+$/, "")).filter(Boolean));
   for (const step of steps) {
     if (!rowTokens.has(step)) problems.push(`AGENTS.md:${gateRow.line}: Commands row "gate" does not name gate step \`${step}\` (package.json scripts.${gate.script}); name every step by its exact script name`);
   }
 
   // 2-4. Quality baseline
   const basePath = pointer(agents, "Quality baseline") ?? "docs/quality-baseline.md";
-  const base = read(basePath);
+  const baseRaw = read(basePath);
+  const base = baseRaw === null ? null : unfence(baseRaw);
   if (base === null) return [...problems, `${basePath}: file not found (AGENTS.md Quality baseline pointer)`];
   const lines = base.split("\n");
   const h = lines.findIndex((l) => /^Date:/.test(l.trim()));

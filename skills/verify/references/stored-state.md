@@ -15,7 +15,7 @@ A path that loses data is a fail on the criterion it touches, with the loss name
 
 ## Record rows
 
-Under `## Stored state: <what is stored>`, write a `Path | Check | Result` table with exactly one row per path, Path exactly as named: `prior state survives`, `fail then retry`, `failed read then write`, `second writer`. Check names what you ran; Result starts with pass, fail, inconclusive or not run. Ready for ship needs all four to pass. When the change writes no stored state, write `## Stored state: none` and no table.
+Under `## Stored state: <what is stored>`, write a `Path | Check | Result` table with exactly one row per path, Path exactly as named: `prior state survives`, `fail then retry`, `failed read then write`, `second writer`. Check names what you ran; Result starts with pass, fail, inconclusive or not run. Ready for ship needs all four to pass. When the change writes no stored state, write `## Stored state: none` and no table or probe list; "none" with rows under it fails the check and is read as stored data.
 
 ## Independent-model review (one-way door)
 

@@ -142,3 +142,10 @@ Source: `review4.txt` in the retro-apply task folder. Each fix has a fixture tha
 - **Open must-fix is exactly "none".** "none of the saves survive reload", or items indented under `none`, used to read as none.
 - **Rerun numbers start at -2,** as documented (the first run has no suffix); -0 and -1 fail.
 - **Smaller fixes.** CRLF files read as LF; a quoted `"Tickets:"` in note prose is no longer a second field; index rows without a trailing pipe are read, not skipped.
+
+## Changes after the fifth independent review (2026-12-17)
+
+Source: `review5.txt` in the retro-apply task folder. Each fix has a fixture that the bf6e733 scripts get wrong and the current ones get right.
+- **"none" with a table is a contradiction.** `## Stored state: none` over a table with a failed path passed. It is now an error, and the section is read as stored data, so the path results and the independent-review rule still apply.
+- **Records belong to one ticket file.** A row could point at `01-other.md` and borrow the verification of `01-demo.md`, and two ticked rows 01 shared one record. Duplicate row numbers, two ticket files with one number, and a record whose `Ticket:` field names another file are now errors.
+- **Smaller fixes.** `Reviewer: (openai)` without a model name is incomplete; `--records ./path` is normalized instead of failing.
