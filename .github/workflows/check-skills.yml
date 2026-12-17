@@ -16,5 +16,5 @@ jobs:
           node-version: 22
       - name: Check skills
         run: node skills/write-skill/scripts/check-skill.mjs --strict skills
-      - name: Test the check script
-        run: node --test test/check-skill.test.mjs
+      - name: Test the check scripts
+        run: node --test "test/*.test.mjs"

@@ -57,3 +57,23 @@ Not borrowed: Matt Pocock's `wayfinder` (a map of decision tickets) belongs to a
 - **Single ticket still checked (M03).** Step 2 sent one verifiable unit straight to step 4, skipping step 3, where the ticket is built and checked. Now only slicing and the dependency graph are skipped.
 - **Index for every spec (M03).** Step 1 numbered criteria "in the index only", the reference allowed leaving the index out for one ticket, and steps 5 and 6 needed it. The index is now written for every spec, since it holds the criterion numbers, the coverage table and the Done box.
 - **Reference split (M09).** `ticket-format.md` was 82 lines, over the 40-line reference limit. It is now a short entry file (location rules) linking [ticket-checks.md](../skills/break-down/references/ticket-checks.md), [ticket-index.md](../skills/break-down/references/ticket-index.md) and [ticket-file.md](../skills/break-down/references/ticket-file.md); no rule was dropped.
+
+## Changes after the bead-sort trial retro (2026-12-17, user decision)
+
+Source: the retrospective of the shirostack end-to-end trial on a small web game (`20261217-retro.md` in the trial's task folder). Event ids are that retro's.
+
+- **Done rule (C6; E29, E30).** The index's Done box had no rule for when it may be ticked. A delegate ticked ticket 04 on an inconclusive verify, and ticket 07 while its ship note listed two open must-fix findings, each "for the user" with no record of the user's decision. [ticket-index.md](../skills/break-down/references/ticket-index.md) now defines Done: the latest verify record says ready for ship and no ship note lists an open must-fix, or the ticket file has `User decision: <date> <who>: <what>`. The user decided that a user-reserved decision is signed by the user, or by a delegate the project's AGENTS.md authorizes (`Decision delegate: <who>: <scope>`), and then the line says `(delegated by <user>, AGENTS.md)`. The check is verify's [check-records.mjs](../skills/verify/scripts/check-records.mjs); see [verify-sources.md](verify-sources.md) for why it lives there. The retro notes a false positive: tickets 01 and 06, closed by the delegate's own runs, also go red; that is intended and costs one decision line each.
+- **Open spec questions table (C1).** The index gets a table of verify's Spec questions items with their status (open, sent to grill, decided), filled by the change that adds the verify record, so a spec gap found at verify is not lost in a record nobody rereads.
+- **Frontier owner (E32, one-off).** Frontier was written once and still said "01" after all tickets were done. Whoever ticks a row now rewrites Frontier in the same change.
+
+## Changes after the independent review of the retro fixes (2026-12-17, user decisions)
+
+- **Who may sign.** A review of the first version showed that any name passed as the user's and that a delegate prefix matched another delegate. The user decided that AGENTS.md names the user on a `Decision owner:` line and each delegate on a `Decision delegate: <name>: <scope>` line, matched exactly; setup-project writes both in its managed block. The Done rule also now requires Overall exactly "ready for ship", orders reruns by Run time and rerun number, and finds ship notes by their `Tickets:` line so PR-numbered notes count.
+- **Index cells (second review).** The Done cell is exactly `[ ]` or `[x]`, there is one tickets table, and a blank Door falls back to the ticket's `Door:` line, else fails as one-way. A delegate's scope is documented as not machine-checked.
+
+## Changes after the fourth independent review (2026-12-17)
+
+- **A decision counts only in its own ticket's `## Record`.** A row could link another ticket's file and borrow its `User decision:` line, and a decision quoted in a code fence counted. The ticket template now has a `## Record` section for decision lines; the record check reads only that section of the file the row links, and the link must be `NN-<slug>.md` for the row's own number. Decision lines elsewhere in the ticket are reported and do not count.
+- **Door from the Risk section.** The fallback reads only the `Door:` line under `## Risk`, outside fences, and accepts the documented "(inferred)" mark (`Door: two-way (inferred)`).
+- **Rows without a trailing pipe** are read as rows; before, a ticked row written that way was skipped and escaped the Done rule.
+- **One row and one file per number (fifth review).** Two rows numbered 01, or `01-demo.md` and `01-other.md` side by side, let a row reuse another ticket's verification. Both now fail, and a verify record counts only for the row whose file its `Ticket:` field names.

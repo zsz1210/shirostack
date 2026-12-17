@@ -52,6 +52,6 @@ Done when the index and every ticket exist, the coverage table is complete, and 
 
 ## 6. Hand off
 
-Tell the user that the project's executors implement the tickets, and that each finished ticket is checked off in the index. Do not dispatch any ticket.
+Tell the user that the project's executors implement the tickets, and that a ticket is checked off in the index only under the Done rule in [references/ticket-index.md](references/ticket-index.md): a ready-for-ship verify record with no open must-fix in a ship note, or a signed `User decision:` line. Do not dispatch any ticket.
 
 Done when the reply lists the path of every file written and the frontier: the tickets that can start now.

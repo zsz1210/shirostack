@@ -20,3 +20,7 @@ The old grill only drafted: after approval, the spec came into existence when Wo
 ## Why it is user-invoked
 
 The interview spends the user's time, so only the user should start it, and no other skill calls it. To make it model-invoked, remove `disable-model-invocation: true` and rewrite the description as trigger situations.
+
+## Change after the bead-sort trial retro (2026-12-17)
+
+- **Approved status (E3, one-off).** The approved spec in the trial still said `Status: draft`, and feedback later reasoned from that word. grill now sets the approved status (`approved`, or the project's own word) when it writes the spec. Source: the trial retro `20261217-retro.md`, event E3.

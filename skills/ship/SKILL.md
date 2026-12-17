@@ -12,6 +12,7 @@ Draft, for one change about to merge, the merge-risk section a reviewer needs: c
 - Read the project's AGENTS.md managed block for Task records, Conventions and ADRs, and any PR template. If Task records is "none" and the user named no folder, ask once in the first round.
 - Bind every judgement to the full head sha. Author claims in the PR text or evidence files are not evidence.
 - Run only checks that are safe under the rule in [verify](../verify/SKILL.md). When unsure, do not run it and mark the fact unproven.
+- Before running any check, run verify's permission preflight ([preflight.md](../verify/references/preflight.md)) for the operations you need.
 
 ## 1. Pin the change
 
@@ -39,12 +40,12 @@ Done when the rollback names what is lost after rollback, or "none".
 
 ## 5. Draft the merge-risk section
 
-Write the draft in the format of [references/note-format.md](references/note-format.md): one section, 15 lines at most. Show every ticket's record with its Mode. Under Before merge, summarize per ticket the two axis verdicts, the inconclusive and not-run criteria, and open must-fix findings at the levels of [review-evidence](../review-evidence/SKILL.md); link the records instead of copying them. Every ticket whose record is failing, missing, stale, partial or a self-check shows there. With no record, write "no verification record" and recommend running [verify](../verify/SKILL.md) first. Label a self-check as a self-check, never count it as passed verification, and list the independent fresh-session verification as outstanding. For a stale record, list the commits and files since its Candidate and leave the rerun to the user. For a one-way door, add "recommend independent-model review".
+Write the draft in the format of [references/note-format.md](references/note-format.md): one section, 15 lines at most. Show every ticket's record with its Mode. Under Before merge, summarize per ticket the two axis verdicts, the inconclusive and not-run criteria, and open must-fix findings at the levels of [review-evidence](../review-evidence/SKILL.md); link the records instead of copying them. Every ticket whose record is failing, missing, stale, partial or a self-check shows there. With no record, write "no verification record" and recommend running [verify](../verify/SKILL.md) first. Label a self-check as a self-check, never count it as passed verification, and list the independent fresh-session verification as outstanding. For a stale record, list the commits and files since its Candidate and leave the rerun to the user. For a one-way door, state the independent-model review: recorded, waived by the user, outstanding (stored data: not ready to merge), or recommended. List the open rows of each spec's Open spec questions table in the index, and any Spec questions item missing from it.
 
 Done when the draft file exists, has every field of the format, names every ticket's record and Mode, is at most 15 lines, and its Head equals the full head sha.
 
 ## 6. Hand back
 
-Reply with the draft path, the door, any mismatch with the planned door, and every ticket whose verify record is stale, missing, partial or a self-check. Tell the user that pasting the draft into the PR and merging are their decisions.
+Reply with the draft path, the door, any mismatch with the planned door, and every ticket whose verify record is stale, missing, partial or a self-check. Tell the user that pasting the draft into the PR and merging are their decisions, and that a ticket whose note lists an open must-fix, or whose record is not ready for ship, may be ticked done only with a `User decision:` line per break-down's [ticket-index.md](../break-down/references/ticket-index.md).
 
 Done when the reply has the draft path and the door, and the PR description, PR state, branches and working tree are unchanged.

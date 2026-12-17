@@ -1,0 +1,465 @@
+#!/usr/bin/env node
+// Record check shipped by verify. Checks the task records of one or more specs (break-down's
+// <spec-slug>/ folders: index.md, ticket files, verify records, ship notes):
+//   C1 every verify record has a `## Spec questions` section (unique SQ1, SQ2, ... or "none"),
+//      and every item has exactly one row in the index's "Open spec questions" table.
+//   C2 every verify record has a `## Stored state:` section; unless it is "none", one row per
+//      required path with a check and a result. A one-way-door ticket that changes stored data is
+//      ready for ship only with a complete `Independent review:` line (another model family, no
+//      must-fix) or an `Independent review waived:` line signed by the Decision owner, never both.
+//   C6 a ticked Done box needs the latest verify record (by Run time, then rerun number) with
+//      Overall exactly "ready for ship" and no ship note for the ticket listing an open must-fix,
+//      or a `User decision:` line, in the `## Record` section of the row's own ticket file, signed
+//      by the Decision owner or a listed delegate (AGENTS.md).
+// Lines inside code fences never count; CRLF reads as LF; each documented section appears once.
+// Dependency-free: node:* built-ins only. With --rev it reads one commit through git and writes nothing.
+import { execFileSync } from "node:child_process";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, posix } from "node:path";
+
+const HELP = `Usage: node check-records.mjs [repo] [--rev <git revision>] [--records <folder>]
+
+repo       project root (default: current directory)
+--rev      read every file at this git revision (resolved once to a commit; nothing is written)
+--records  a spec's task-record folder (holds index.md), or the Task records folder
+           holding one such folder per spec. Default: the AGENTS.md Task records pointer.
+
+AGENTS.md names the user with \`Decision owner: <name>\` and each delegate with
+\`Decision delegate: <name>: <scope>\`; names are matched exactly.
+Exit codes: 0 pass, 1 check failed, 2 usage or read error.`;
+
+const PATHS = ["prior state survives", "fail then retry", "failed read then write", "second writer"];
+const OVERALL = ["ready for ship", "back to the executor", "the user decides", "partial", "self-check passed", "independent review outstanding"];
+const RESULT = /^(pass|fail|inconclusive|not run)\b/;
+
+class UsageError extends Error {}
+function parseArgs(argv) {
+  const o = { repo: ".", rev: null, records: null };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "-h" || a === "--help") { console.log(HELP); process.exit(0); }
+    else if (a === "--rev" || a === "--records") { const v = argv[++i]; if (!v) throw new UsageError(`${a} needs a value`); o[a.slice(2)] = v; }
+    else if (a.startsWith("-")) throw new UsageError(`unknown option ${a}`);
+    else o.repo = a;
+  }
+  return o;
+}
+
+// File access at one snapshot: the working tree, or one commit resolved once to its sha.
+// type(p) -> "file" | "dir" | null (missing). Other read errors throw.
+function makeFs(repo, rev) {
+  if (rev) {
+    const git = (args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26 });
+    let sha;
+    try { sha = git(["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).trim(); } catch { throw new UsageError(`revision ${rev} not found in ${repo}`); }
+    const entries = (p) => git(["ls-tree", "-z", sha, "--", p]).split("\0").filter(Boolean).map((l) => {
+      const [meta, path] = l.split("\t");
+      return { type: meta.split(" ")[1], path };
+    });
+    const type = (p) => {
+      const clean = p.replace(/\/+$/, "");
+      if (clean === "" || clean === ".") return "dir";
+      const e = entries(clean).find((x) => x.path === clean);
+      return !e ? null : e.type === "tree" ? "dir" : "file";
+    };
+    return {
+      label: `${rev} (${sha.slice(0, 12)})`,
+      type,
+      read: (p) => (type(p) === "file" ? prep(git(["show", `${sha}:${p}`])) : null),
+      list: (dir) => entries(`${dir.replace(/\/+$/, "")}/`).map((e) => ({ name: posix.basename(e.path), dir: e.type === "tree" })),
+    };
+  }
+  const type = (p) => {
+    try { const s = statSync(join(repo, p)); return s.isDirectory() ? "dir" : s.isFile() ? "file" : null; }
+    catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") return null; throw e; }
+  };
+  return {
+    label: null,
+    type,
+    read: (p) => (type(p) === "file" ? prep(readFileSync(join(repo, p), "utf8")) : null),
+    list: (dir) => readdirSync(join(repo, dir), { withFileTypes: true }).map((d) => ({ name: d.name, dir: d.isDirectory() })),
+  };
+}
+
+// Normalize line endings, and blank every line inside a fenced code block (keeping line numbers),
+// so examples in fences never count as fields, sections or table rows.
+function prep(text) {
+  let fence = null;
+  return text.replace(/\r\n?/g, "\n").split("\n").map((l) => {
+    const m = l.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) { if (m && m[1][0] === fence[0] && m[1].length >= fence.length) fence = null; return ""; }
+    if (m) { fence = m[1]; return ""; }
+    return l;
+  }).join("\n");
+}
+
+const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+// A table row is any non-blank line with a pipe; leading and trailing pipes are optional (GFM).
+const isRow = (l) => l.trim() !== "" && l.includes("|");
+const isSep = (l) => /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(l);
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const unquote = (s) => s.replace(/`/g, "").trim();
+
+// Tables in `lines` (offset = line number of lines[0] minus 1): { header, line, rows: [{ cells, line }] }.
+function tables(lines, offset = 0) {
+  const out = [];
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (!(isRow(lines[i]) && lines[i].trim().startsWith("|") && isSep(lines[i + 1]))) continue;
+    const t = { header: cells(lines[i]).map((c) => c.toLowerCase()), line: offset + i + 1, rows: [] };
+    let j = i + 2;
+    for (; j < lines.length && isRow(lines[j]); j++) t.rows.push({ cells: cells(lines[j]), line: offset + j + 1 });
+    out.push(t);
+    i = j - 1;
+  }
+  return out;
+}
+// Section under `## <name>` (the heading may carry a value after a colon), until the next `## `.
+function section(text, name) {
+  const lines = text.split("\n");
+  const re = new RegExp(`^##\\s+${esc(name)}\\b\\s*:?\\s*(.*)$`, "i");
+  const i = lines.findIndex((l) => re.test(l.trim()));
+  if (i < 0) return null;
+  let j = i + 1;
+  while (j < lines.length && !/^##\s/.test(lines[j])) j++;
+  return { value: lines[i].trim().match(re)[1].trim(), line: i + 1, body: lines.slice(i + 1, j), offset: i + 1 };
+}
+function checkWidths(t, file, at) {
+  let ok = true;
+  for (const r of t.rows) {
+    if (r.cells.length !== t.header.length) { at(file, r.line, `row has ${r.cells.length} cells, its table header has ${t.header.length}`); ok = false; }
+  }
+  return ok;
+}
+function validTime(s) {
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && d.getUTCHours() === +m[4] && d.getUTCMinutes() === +m[5];
+}
+
+function identities(agents) {
+  const owners = [];
+  const delegates = new Map();
+  for (const l of (agents ?? "").split("\n")) {
+    const o = l.match(/^\s*(?:[-*]\s+)?Decision owner:\s*(.+?)\s*$/);
+    if (o) owners.push(o[1]);
+    const d = l.match(/^\s*(?:[-*]\s+)?Decision delegate:\s*(.+?):\s+(\S.*?)\s*$/);
+    if (d) delegates.set(d[1], d[2]);
+  }
+  return { owners, delegates };
+}
+// Returns null when `who` may sign this kind of line, else the reason.
+function signerProblem(who, ids, kind) {
+  if (ids.owners.length !== 1) {
+    return ids.owners.length ? "AGENTS.md has more than one `Decision owner:` line; keep exactly one"
+      : "AGENTS.md has no `Decision owner: <name>` line; add it to the managed block so signatures can be checked";
+  }
+  const owner = ids.owners[0];
+  const marked = who.match(/^(.+?) \(delegated by (.+?), AGENTS\.md\)$/);
+  if (kind === "waiver") {
+    return !marked && who === owner ? null : `the waiver is signed by "${who}", not by the Decision owner "${owner}"; only the user may waive the independent review`;
+  }
+  if (marked) {
+    if (!ids.delegates.has(marked[1])) return `"${marked[1]}" has no \`Decision delegate: ${marked[1]}: <scope>\` line in AGENTS.md`;
+    if (marked[2] !== owner) return `the line says delegated by "${marked[2]}", but the Decision owner is "${owner}"`;
+    return null;
+  }
+  if (who === owner) return null;
+  if (ids.delegates.has(who)) return `"${who}" is a delegate and must sign as \`${who} (delegated by ${owner}, AGENTS.md)\``;
+  return `"${who}" is neither the Decision owner nor a listed delegate in AGENTS.md`;
+}
+
+function checkFolder(fs, folder, ids) {
+  const P = [];
+  const at = (file, line, msg) => P.push(`${folder}/${file}${line ? `:${line}` : ""}: ${msg}`);
+  const index = fs.read(`${folder}/index.md`) ?? "";
+  const files = fs.list(folder).filter((e) => !e.dir).map((e) => e.name).sort();
+
+  // Tickets table
+  const ixTables = tables(index.split("\n"));
+  const tts = ixTables.filter((t) => t.header.includes("done"));
+  const tt = tts[0];
+  const rows = [];
+  if (!tt) at("index.md", 0, "no tickets table with columns # | Ticket | Blocked by | Door | Done");
+  else if (tts.length > 1) at("index.md", tts[1].line, `has ${tts.length} tickets tables (with a Done column); keep exactly one`);
+  else {
+    const missing = ["#", "ticket", "door", "done"].filter((c) => !tt.header.includes(c));
+    if (missing.length) at("index.md", tt.line, `tickets table lacks column(s) ${missing.join(", ")}; use # | Ticket | Blocked by | Door | Done`);
+    else if (checkWidths(tt, "index.md", at)) {
+      const col = (r, c) => r.cells[tt.header.indexOf(c)];
+      for (const r of tt.rows) {
+        const num = col(r, "#");
+        if (!/^\d{2}$/.test(num)) { at("index.md", r.line, `ticket number "${num}" is not two digits`); continue; }
+        const doneCell = col(r, "done");
+        if (doneCell !== "[ ]" && doneCell !== "[x]") at("index.md", r.line, `row ${num}: Done cell "${doneCell}" must be exactly [ ] or [x]`);
+        // The link must be this row's own ticket file: NN-<slug>.md in this folder, NN = the row number.
+        let file = (col(r, "ticket").match(/\]\(([^)]+)\)/) || [])[1] ?? null;
+        if (!file || !new RegExp(`^${num}-[^/\\\\]+\\.md$`).test(file) || /^\d+-(verify|ship)-/.test(file)) {
+          at("index.md", r.line, `row ${num}: Ticket link "${file ?? "(none)"}" is not this row's own ticket file \`${num}-<slug>.md\` in this folder`);
+          file = null;
+        }
+        // Door: the index cell, else the `Door:` field in the ticket's Risk section; unknown counts as one-way.
+        const doorRe = /^(one-way|two-way)(?:\s*\([^)]*\))?$/;
+        let door = (col(r, "door").trim().toLowerCase().match(doorRe) || [])[1];
+        if (!door) {
+          const risk = section((file ? fs.read(`${folder}/${file}`) : null) ?? "", "Risk");
+          const fromTicket = risk?.body.map((l) => l.match(/^Door:[ \t]*(one-way|two-way)(?:[ \t]*\([^)]*\))?(?=[ \t]*(?:·|$))/)).find(Boolean);
+          if (fromTicket) door = fromTicket[1];
+          else { at("index.md", r.line, `row ${num}: Door "${col(r, "door")}" is not one-way or two-way, and the ticket file has no \`Door: one-way | two-way\` line; treated as one-way`); door = "one-way"; }
+        }
+        rows.push({ num, line: r.line, file, door, done: doneCell === "[x]" });
+      }
+    }
+  }
+  for (const num of new Set(rows.map((x) => x.num))) {
+    const dup = rows.filter((x) => x.num === num);
+    if (dup.length > 1) at("index.md", dup[1].line, `ticket number ${num} is used by ${dup.length} rows; each ticket has exactly one row`);
+  }
+  // Ticket files (NN-<slug>.md, not records or notes): one file per number.
+  const ticketFiles = files.filter((n) => /^\d{2}-.+\.md$/.test(n) && !/^\d+-(verify|ship)-/.test(n));
+  for (const num of new Set(ticketFiles.map((n) => n.slice(0, 2)))) {
+    const same = ticketFiles.filter((n) => n.startsWith(`${num}-`));
+    if (same.length > 1) at("index.md", 0, `ticket number ${num} has ${same.length} ticket files (${same.join(", ")}); keep one, so rows and records name the same ticket`);
+  }
+  const oneWay = (num) => (rows.find((x) => x.num === num)?.door ?? "one-way") === "one-way";
+
+  // Open spec questions table
+  const sq = section(index, "Open spec questions");
+  const sqTable = sq ? tables(sq.body, sq.offset)[0] : null;
+  let sqRows = null;
+  if (sqTable) {
+    const missing = ["question", "text", "status"].filter((c) => !sqTable.header.includes(c));
+    if (missing.length) at("index.md", sqTable.line, `Open spec questions table lacks column(s) ${missing.join(", ")}`);
+    else if (checkWidths(sqTable, "index.md", at)) sqRows = sqTable.rows;
+  }
+
+  // Verify records
+  const verify = [];
+  // Any NN-verify-* file must be a well-formed record name; other files (02-check-verify-flow.md) are not records.
+  for (const name of files.filter((n) => /^\d+-verify-/.test(n))) {
+    const m = name.match(/^(\d{2})-verify-([0-9a-f]{7,40})-(verification|self-check)(?:-(\d+))?\.md$/);
+    if (!m) { at(name, 0, "file name is not `NN-verify-<short sha>-<verification|self-check>[-N].md`"); continue; }
+    if (m[4] && (Number(m[4]) < 2 || m[4].startsWith("0"))) { at(name, 0, `rerun number -${m[4]} is invalid; reruns are numbered -2, -3, … (the first run has no suffix)`); continue; }
+    const text = fs.read(`${folder}/${name}`) ?? "";
+    for (const h of ["Spec axis", "Standards axis", "Stored state", "Scope", "Spec questions"]) {
+      const n = (text.match(new RegExp(`^##\\s+${h}\\b`, "gim")) ?? []).length;
+      if (n > 1) at(name, 0, `has ${n} \`## ${h}\` sections; keep exactly one`);
+    }
+    const runRaw = (text.match(/·\s*Run:\s*([^·\n]*?)(?:\s+[A-Z]{2,5})?\s*(?:·|$)/m) || [])[1];
+    const v = {
+      name, text, num: m[1], suffix: m[4] ? Number(m[4]) : 1,
+      mode: (text.match(/^Mode:\s*(verification|self-check)\b/m) || [])[1] ?? null,
+      axes: (text.match(/·\s*Axes:\s*(both|partial)\b/) || [])[1] ?? null,
+      run: runRaw && validTime(runRaw.trim()) ? runRaw.trim() : null,
+      spec: (section(text, "Spec axis")?.value.split(/\s/)[0] || null),
+      standards: (section(text, "Standards axis")?.value.split(/\s/)[0] || null),
+      overall: (text.match(/^Overall:[ \t]*(.*?)[ \t]*$/m) || [])[1] ?? null,
+      ticket: ((text.match(/^Ticket:[ \t]*([^·\n]*?)[ \t]*(?:·|$)/m) || [])[1] ?? "").replace(/`/g, "").split("/").pop() || null,
+    };
+    verify.push(v);
+    if (!v.run) at(name, 0, "no valid `Run: <YYYY-MM-DD HH:MM>` in the header; reruns cannot be ordered without it");
+    const overallCount = (text.match(/^Overall:/gm) ?? []).length;
+    if (overallCount > 1) { at(name, 0, `has ${overallCount} \`Overall:\` lines; keep exactly one`); v.overall = `(${overallCount} Overall lines)`; }
+    else if (v.overall === null) at(name, 0, `no \`Overall:\` line; end the record with \`Overall: <${OVERALL.join(" | ")}>\``);
+    else if (!OVERALL.includes(v.overall)) at(name, 0, `Overall "${v.overall.slice(0, 60)}" is not exactly one of: ${OVERALL.join(", ")}; put any comment on the next line`);
+
+    // C1
+    const s = section(text, "Spec questions");
+    if (!s) at(name, 0, "no `## Spec questions` section; add it with SQ1, SQ2, ... items or \"none\"");
+    else {
+      const content = s.body.map((l) => l.trim()).filter(Boolean);
+      const items = s.body.map((l, k) => ({ l: l.trim(), line: s.offset + k + 1 })).filter((x) => /^[-*]\s/.test(x.l));
+      if (!items.length && !/^none$/i.test(content[0] ?? "")) at(name, s.line, "Spec questions has no items; write \"none\" or list items as `- SQ1: <question>`");
+      const seen = new Set();
+      for (const it of items) {
+        const im = it.l.match(/^[-*]\s+(SQ\d+):\s*(\S.*)$/);
+        if (!im) { at(name, it.line, `Spec questions item "${it.l.slice(0, 60)}" is not \`- SQn: <question>\``); continue; }
+        if (seen.has(im[1])) { at(name, it.line, `Spec questions id ${im[1]} is used twice; number items uniquely`); continue; }
+        seen.add(im[1]);
+        const key = `${name} ${im[1]}`;
+        if (!sqTable) { at("index.md", 0, `has no Open spec questions table, but ${key} needs a row in it`); continue; }
+        if (!sqRows) continue;
+        const qi = sqTable.header.indexOf("question");
+        const hits = sqRows.filter((r) => unquote(r.cells[qi]) === key);
+        if (hits.length !== 1) { at("index.md", sq.line, hits.length ? `Open spec questions has ${hits.length} rows for ${key}; keep one` : `Open spec questions has no row for ${key}; add it with its text and status open`); continue; }
+        const row = hits[0];
+        if (!row.cells[sqTable.header.indexOf("text")]) at("index.md", row.line, `Open spec questions row ${key} has an empty Text cell`);
+        const st = row.cells[sqTable.header.indexOf("status")];
+        if (!/^(open|sent to grill|decided \(\s*\S.*\))$/.test(st)) at("index.md", row.line, `Open spec questions row ${key}: status "${st}" must be open, sent to grill or decided (<where>)`);
+      }
+    }
+
+    // C2: stored-state rows
+    const reasons = [];
+    const st = section(text, "Stored state");
+    // "none" holds only with no table rows or list items under it; otherwise the section contradicts itself and is read as stored.
+    const noneContent = Boolean(st && /^none$/i.test(st.value) && st.body.some((l) => isRow(l) || /^\s*[-*]\s+\S/.test(l)));
+    if (noneContent) { at(name, st.line, "Stored state says none but has a table or probes under it; name what is stored, or remove the content"); reasons.push("stored state says none but lists stored-state checks"); }
+    const stored = !st || !/^none$/i.test(st.value) || noneContent;
+    if (!st) at(name, 0, "no `## Stored state:` section; write `## Stored state: none`, or what is stored with a row per required path");
+    else if (stored) {
+      const t = tables(st.body, st.offset)[0];
+      if (!t || t.header.join("|") !== "path|check|result") at(name, st.line, "Stored state needs a table with columns Path | Check | Result");
+      else if (checkWidths(t, name, at)) {
+        for (const p of PATHS) {
+          const hits = t.rows.filter((r) => r.cells[0].toLowerCase() === p);
+          if (hits.length !== 1) { at(name, st.line, hits.length ? `Stored state has ${hits.length} rows for "${p}"; keep one` : `Stored state has no row named exactly "${p}"`); reasons.push(`stored-state path "${p}" not recorded`); continue; }
+          const [, check, result] = hits[0].cells;
+          if (!check || !result) { at(name, hits[0].line, `Stored state row "${p}" needs a check and a result`); reasons.push(`stored-state path "${p}" incomplete`); continue; }
+          const rm = result.match(RESULT);
+          if (!rm) at(name, hits[0].line, `Stored state row "${p}": result "${result}" must start with pass, fail, inconclusive or not run`);
+          if (!rm || rm[1] !== "pass") reasons.push(`stored-state path "${p}" is ${rm ? rm[1] : "unrecorded"}`);
+        }
+      }
+    }
+    // C2: review and waiver lines
+    // Only lines in the Scope section count (fenced examples are already blanked).
+    const scope = (section(text, "Scope")?.body ?? []).join("\n");
+    const reviews = scope.match(/^Independent review: .*$/gm) ?? [];
+    const waivers = scope.match(/^Independent review waived: .*$/gm) ?? [];
+    let reviewOk = false;
+    let waiverOk = false;
+    if (reviews.length > 1 || waivers.length > 1) at(name, 0, "more than one independent review or waiver line; keep one");
+    if (reviews.length && waivers.length) { at(name, 0, "has both an `Independent review:` and an `Independent review waived:` line; keep only the one that applies"); reasons.push("review and waiver conflict"); }
+    if (reviews.length === 1) {
+      const parts = reviews[0].replace(/^Independent review:\s*/, "").split(" · ");
+      const pairs = parts.slice(1).map((x) => { const k = x.indexOf(":"); return k < 0 ? [x, ""] : [x.slice(0, k).trim().toLowerCase(), x.slice(k + 1).trim()]; });
+      const f = Object.fromEntries(pairs);
+      const dup = [...new Set(pairs.map(([k]) => k).filter((k, i, a) => a.indexOf(k) !== i))];
+      const fam = (f.reviewer?.match(/^[^\s(][^(]*\(([^)]+)\)\s*$/) || [])[1]?.trim().toLowerCase();
+      const missing = ["reviewer", "implementer", "verifier", "must-fix", "report"].filter((k) => !f[k]);
+      if (dup.length) {
+        at(name, 0, `review line repeats field(s) ${dup.join(", ")}; write each field once`);
+        reasons.push("review line with repeated fields");
+      } else if (!/^\d{4}-\d{2}-\d{2}$/.test(parts[0]) || missing.length || !fam) {
+        at(name, 0, `review line is incomplete${missing.length ? ` (missing ${missing.join(", ")})` : ""}; write \`Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Must-fix: <none | list> · Report: <path>\``);
+        reasons.push("incomplete independent review line");
+      } else if (fam === f.implementer.toLowerCase() || fam === f.verifier.toLowerCase()) {
+        at(name, 0, `the independent reviewer's family (${fam}) is the implementer's or the verifier's`);
+        reasons.push("reviewer not independent");
+      } else if (!/^none$/i.test(f["must-fix"])) reasons.push(`the independent review lists must-fix: ${f["must-fix"]}`);
+      else reviewOk = true;
+    }
+    if (waivers.length === 1) {
+      const w = waivers[0].match(/^Independent review waived: (\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/);
+      const why = w ? signerProblem(w[2], ids, "waiver") : "the waiver line is not `Independent review waived: <YYYY-MM-DD> <user>: <reason>`";
+      if (why) { at(name, 0, why); reasons.push("invalid waiver"); } else waiverOk = true;
+    }
+
+    // Ready for ship
+    if (v.mode !== "verification") reasons.unshift(`Mode is ${v.mode ?? "missing"}`);
+    if (v.axes !== "both") reasons.unshift(`Axes is ${v.axes ?? "missing"}`);
+    if (v.spec !== "pass" || v.standards !== "pass") reasons.unshift(`spec axis ${v.spec ?? "missing"}, standards axis ${v.standards ?? "missing"}`);
+    if (stored && oneWay(v.num) && !reviewOk && !waiverOk && !reasons.some((r) => /review|waiver/.test(r))) reasons.push("one-way door that changes stored data, with no `Independent review:` or `Independent review waived:` line");
+    if (reasons.length && /^ready for ship\b/i.test(v.overall ?? "")) at(name, 0, `Overall says ready for ship, but ${reasons.join("; ")}`);
+    v.notReady = reasons.length ? reasons.join("; ") : v.overall !== "ready for ship" ? `Overall is "${(v.overall ?? "missing").slice(0, 40)}"` : null;
+  }
+
+  // Ship notes (NN-ship-<sha>.md), associated only by their declared `Tickets: NN, NN` field
+  const shipFiles = files.filter((n) => /^\d+-ship-/.test(n));
+  for (const n of shipFiles.filter((x) => !/^\d+-ship-[0-9a-f]{7,40}\.md$/.test(x))) at(n, 0, "file name is not `NN-ship-<short sha>.md` (sha: 7 to 40 hex characters)");
+  const ships = shipFiles.filter((n) => /^\d+-ship-[0-9a-f]{7,40}\.md$/.test(n)).map((n) => {
+    const text = fs.read(`${folder}/${n}`) ?? "";
+    const heads = text.match(/^Head:.*$/gm) ?? [];
+    const tf = heads.length === 1 ? [...heads[0].matchAll(/(?:^|·)[ \t]*Tickets:([^·\n]*)/g)] : [];
+    // A Tickets field is `Tickets:` at the start of a line or after a ` · ` separator; prose mentions do not count.
+    const everywhere = (text.match(/(?:^|·)[ \t]*Tickets:/gm) ?? []).length;
+    let tickets = [];
+    if (heads.length !== 1) at(n, 0, `has ${heads.length} \`Head:\` lines; the note needs exactly one, carrying \`Tickets: NN, NN\``);
+    else if (tf.length !== 1) at(n, 0, tf.length ? "has more than one `Tickets:` field on its Head line; keep one" : "declares no `Tickets: NN, NN` field on its Head line; the record check cannot tell which tickets it covers");
+    if (everywhere > tf.length) at(n, 0, "has a `Tickets:` field outside its Head line; only the Head line's field counts");
+    if (tf.length === 1) {
+      const raw = tf[0][1].trim();
+      if (!/^\d{2}(?:\s*,\s*\d{2})*$/.test(raw)) at(n, 0, `Tickets field "${raw}" is not a list of two-digit ticket numbers (\`Tickets: 01, 03\`)`);
+      else {
+        tickets = raw.split(/\s*,\s*/);
+        for (const t of tickets) if (!rows.some((r) => r.num === t)) at(n, 0, `Tickets field names ${t}, which is not a row of the index`);
+      }
+    }
+    // Open must-fix: every `- open must-fix:` value must be exactly "none", with no indented items under it.
+    const lines = text.split("\n");
+    let open = false;
+    lines.forEach((l, k) => {
+      const m = l.match(/^\s*[-*]\s*open must-fix:\s*(.*?)\s*$/i);
+      if (!m) return;
+      if (m[1] !== "none") open = true;
+      for (let j = k + 1; j < lines.length && /^\s{2,}[-*]\s+\S/.test(lines[j]); j++) open = true;
+    });
+    return { name: n, tickets, open };
+  });
+
+  // C6 ticked rows
+  for (const r of rows.filter((x) => x.done)) {
+    const where = (msg) => at("index.md", r.line, `row ${r.num} is ticked, but ${msg}`);
+    const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
+    if (text === null) { where(r.file ? `its ticket file ${r.file} is missing` : "it has no link to its own ticket file, so no decision can count"); continue; }
+    // Only User decision lines in this ticket's own `## Record` section count.
+    const dls = (section(text, "Record")?.body ?? []).filter((l) => /^\s*(?:[-*]\s+)?User decision:/.test(l));
+    const stray = text.split("\n").filter((l) => /^\s*(?:[-*]\s+)?User decision:/.test(l)).length - dls.length;
+    if (stray > 0) at(r.file, 0, `has ${stray} \`User decision:\` line(s) outside its \`## Record\` section; they do not count`);
+    if (dls.length) {
+      for (const dl of dls) {
+        const m = dl.replace(/^\s*(?:[-*]\s+)?User decision:\s*/, "").match(/^(\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/);
+        const why = m ? signerProblem(m[2], ids, "decision") : "its User decision line is not `User decision: <YYYY-MM-DD> <who>: <what>`";
+        if (why) where(why);
+      }
+      continue;
+    }
+    const recs = verify.filter((v) => v.num === r.num);
+    const foreign = recs.filter((v) => v.ticket !== r.file);
+    if (foreign.length) { where(`verify record(s) ${foreign.map((v) => v.name).join(", ")} name ticket ${foreign[0].ticket ?? "(none)"} in their \`Ticket:\` field, not ${r.file}`); continue; }
+    if (!recs.length) { where("it has no verify record and the ticket has no `User decision:` line"); continue; }
+    if (recs.some((v) => !v.run)) { where(`its verify records cannot be ordered (${recs.filter((v) => !v.run).map((v) => v.name).join(", ")} has no valid Run time) and the ticket has no \`User decision:\` line`); continue; }
+    recs.sort((a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix);
+    const latest = recs.at(-1);
+    const tie = recs.filter((v) => v !== latest && v.run === latest.run && v.suffix === latest.suffix);
+    if (tie.length) { where(`its latest verify record is ambiguous (${[latest, ...tie].map((v) => v.name).join(", ")} share Run time and rerun number) and the ticket has no \`User decision:\` line`); continue; }
+    if (latest.notReady) where(`its latest verify record ${latest.name} is not ready for ship (${latest.notReady}) and the ticket has no \`User decision:\` line`);
+    for (const s of ships.filter((x) => x.open && x.tickets.includes(r.num))) where(`ship note ${s.name} lists an open must-fix and the ticket has no \`User decision:\` line`);
+  }
+  return P;
+}
+
+function taskRecordsPointer(agents) {
+  const lines = (agents ?? "").split("\n");
+  const i = lines.findIndex((l) => /^###\s+Task records\s*$/i.test(l.trim()));
+  if (i < 0) return null;
+  for (let j = i + 1; j < lines.length && !lines[j].startsWith("#"); j++) {
+    const m = lines[j].match(/`([^`]+)`/) || lines[j].match(/^\s*([^\s,]+)/);
+    if (!m) continue;
+    const keep = [];
+    for (const p of m[1].replace(/[:;,.]+$/, "").split("/")) { if (/[<>]|YYYY|slug|NN|\.md$/.test(p)) break; keep.push(p); }
+    return keep.length ? keep.join("/") : null;
+  }
+  return null;
+}
+
+function main() {
+  const o = parseArgs(process.argv.slice(2));
+  const fs = makeFs(o.repo, o.rev);
+  const agents = fs.read("AGENTS.md");
+  const raw = o.records ?? taskRecordsPointer(agents) ?? "";
+  const root = raw && posix.normalize(raw).replace(/\/+$/, "");
+  if (!root || /^none$/i.test(root)) throw new UsageError("no task-record folder: pass --records, or set the AGENTS.md Task records pointer");
+  if (fs.type(root) !== "dir") throw new UsageError(`${root} is not a folder${o.rev ? ` at ${o.rev}` : ""}`);
+  const folders = fs.type(`${root}/index.md`) === "file" ? [root]
+    : fs.list(root).filter((e) => e.dir && fs.type(`${root}/${e.name}/index.md`) === "file").map((e) => `${root}/${e.name}`);
+  if (!folders.length) throw new UsageError(`no index.md in ${root} or its subfolders`);
+  const ids = identities(agents);
+  const problems = folders.flatMap((f) => checkFolder(fs, f, ids));
+  const where = `${folders.length} spec folder(s) under ${root}${fs.label ? ` at ${fs.label}` : ""}`;
+  if (problems.length) {
+    for (const p of problems) console.log(`error: ${p}`);
+    console.log(`\ncheck-records: ${problems.length} problem(s) in ${where}. FAIL`);
+    return 1;
+  }
+  console.log(`check-records: ${where}: records complete, every ticked row has a verdict or a user decision. OK`);
+  return 0;
+}
+
+try { process.exitCode = main(); }
+catch (e) {
+  if (e instanceof UsageError) console.error(`check-records: ${e.message}\n\n${HELP}`);
+  else console.error(`check-records: read error: ${e.message}`);
+  process.exitCode = 2;
+}

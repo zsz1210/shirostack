@@ -1,6 +1,6 @@
 # Record format
 
-Read this in step 6.
+Read this in step 6, with [record-rules.md](record-rules.md) for the verdict rules.
 
 ## Location and file name
 
@@ -11,28 +11,30 @@ Write one file per run, `NN-verify-<short sha>-<mode>.md` (`<mode>` is `verifica
 ```markdown
 # NN - <title>: <verification | self-check> <short sha>
 
-Ticket: <path> · Spec: <path> · Base: <sha> · Candidate: <full sha>
-Mode: verification | self-check · Run: <YYYY-MM-DD HH:MM> · Axes: both | partial (<axis> not requested) · Worktree clean at start: yes | no (<what>)
+Ticket: <path to the ticket file the index row links> · Spec: <path> · Base: <sha> · Candidate: <full sha>
+Mode: verification | self-check · Run: <YYYY-MM-DD HH:MM> · Axes: both | partial (<axis> not requested) · Worktree clean at start: yes | no (<what>) · Runner: full | read-only run
 
 ## Spec axis: pass | fail | inconclusive | not requested
 | Criterion | Check | Verdict | Evidence |
 
+## Stored state: none | <what is stored>
+| Path | Check | Result |
+
 ## Scope
 <extra files and unrequested behaviour, or "none">; door/blast radius: <proved fact | unproven>
+<Independent review: ... | Independent review waived: ... | Recommend independent-model review.>
 
 ## Standards axis: pass | fail | inconclusive | not requested
 | Baseline check | Baseline status | Candidate | Verdict |
 <convention findings, smell findings>
+
+## Spec questions
+- SQ1: <where the spec is silent, wrong or unreachable; the evidence> | none
 
 ## Findings
 <level per review-evidence; each must-fix with its evidence>
 
 ## Not run
 <check, reason>
+Overall: <ready for ship | back to the executor | the user decides | partial | self-check passed | independent review outstanding>
 ```
-
-- Each criterion appears exactly once in the spec-axis table, with exactly one verdict. A not-requested axis has no table, only its heading.
-- Axis verdict: not requested when the user named only the other axis; else any fail -> fail; else any inconclusive -> inconclusive; else pass. A not-run criterion makes the axis inconclusive.
-- Overall: any fail -> back to the executor with the must-fix list. Else inconclusive -> the user decides. Else a partial run -> partial: never ready for ship; the not-requested axis still has to run, in this or a later run. Else a self-check -> self-check passed: an independent rerun in a fresh session is needed before ship. Else (Mode verification, both axes pass) -> ready for ship. Only this last case goes to ship as passed verification.
-- For a one-way-door ticket, add the line "Recommend independent-model review." under Scope.
-- Put summaries in Evidence, not full logs. When the full output matters, save it in a scratch folder and give its path.

@@ -87,3 +87,10 @@ When a project uses Workkeel, a feedback record can be an input to a later spec 
 
 - **Repeatable read-back (M07).** A "not reproduced" result kept no steps or commit, so a later read-back could not repeat it. It now records the steps tried, the surface and the full sha tested. Earlier items are named by record path and item ID, and a read-back whose steps are missing is recorded as not run with the reason instead of implying success.
 - **Read-back-only rerun (M07).** Step 1 stopped when no feedback came in, before the read-back step. A rerun with no new feedback but earlier fixed items now continues to the read-back.
+
+## Changes after the bead-sort trial retro (2026-12-17, user decision)
+
+Source: the retrospective of the shirostack end-to-end trial on a small web game (`20261217-retro.md` in the trial's task folder). Event ids are that retro's.
+
+- **Preflight pointer (C3; E11).** A throwaway worktree for reproduction was refused by the runner's permissions, and the repro fell back to the clean main checkout. feedback now runs verify's permission preflight before reproducing.
+- **Scope sentence (E33, one-off).** "Problems you find by operating the app yourself" left open whether a delegate's or tester's playtest report counts; the run needed the user to declare them external. The sentence now limits the exclusion to problems found in this run and says playtest reports someone else wrote count as outside feedback when the user brings them as such.
