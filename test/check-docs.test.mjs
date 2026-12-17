@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
@@ -20,6 +20,8 @@ for (const [name, what] of [
   ["green", "gate row, baseline rows, header and statuses match the gate"],
   ["green-npm-flags", "`npm run --silent lint` is the script lint, not a step named --silent"],
   ["green-args-after-dashdash", "`npm run lint -- --max-warnings 0` is lint; flags after -- are script arguments"],
+  ["green-status-date", "a date in a status note (2026/12/17, 2026-12-17) is not a test count"],
+  ["green-row-no-trailing-pipe", "a baseline row without a trailing pipe is still a row"],
 ]) {
   test(`${name}: ${what}`, () => {
     const r = run([fixture(name)]);
@@ -42,6 +44,9 @@ const redCases = [
   ["red-header-blank-dirty", 1, /docs\/quality-baseline\.md:3: header is .*Working tree: dirty: {3}·/],
   ["red-test-count", 1, /:10: row "Unit tests": Status "pass \(162 tests, 4 files\)" stores a test count/],
   ["red-test-ratio", 1, /:10: row "Unit tests": Status "pass \(162\/162\)" stores a test count/],
+  ["red-npm-test-help", 1, /no row whose Command runs gate step `test` \(exact script name\)/],
+  ["red-test-count-labeled", 1, /Status "pass \(tests: 162\)" stores a test count/],
+  ["red-test-count-bare", 1, /Status "pass \(162\)" stores a test count/],
   ["red-status-word", 1, /:10: row "Unit tests": Status "passing" must be pass, fail, skip, not run, missing or planned/],
 ];
 for (const [name, count, pattern] of redCases) {
@@ -72,4 +77,14 @@ test("--rev reads the committed docs, not the working tree", () => {
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /HEAD \([0-9a-f]{12}\)/);
   assert.equal(run([tmp, "--rev", "no-such-rev"]).code, 2);
+});
+
+test("CRLF copy of the green fixture passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "check-docs-crlf-"));
+  try {
+    cpSync(fixture("green"), dir, { recursive: true });
+    for (const f of ["package.json", "AGENTS.md", "docs/quality-baseline.md"]) writeFileSync(join(dir, f), readFileSync(join(dir, f), "utf8").replace(/\n/g, "\r\n"));
+    const r = run([dir]);
+    assert.equal(r.code, 0, r.out);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

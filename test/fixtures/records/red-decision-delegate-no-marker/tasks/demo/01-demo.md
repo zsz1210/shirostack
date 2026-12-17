@@ -6,4 +6,5 @@ Status: ready
 ## Risk
 Door: two-way · Blast radius: demo.
 
-User decision: 2026-12-17 coordinator: accept as known limitation.
+## Record
+- User decision: 2026-12-17 coordinator: accept as known limitation.

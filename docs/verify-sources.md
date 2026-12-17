@@ -134,3 +134,11 @@ Source: `review3.txt` in the retro-apply task folder. Each fix has a fixture tha
 - **Malformed names are errors.** A record or note with a 6-character sha was skipped, so a failing rerun or a note with an open must-fix disappeared. Any `NN-verify-*` or `NN-ship-*` file that does not match the exact pattern (sha of 7 to 40 hex characters) is now an error. A ticket named `NN-verify-…` would also be flagged; name tickets without that prefix.
 - **Door from a field line only.** The ticket fallback read the first `Door:` anywhere, including in a quoted sentence. It now reads only a line that starts with `Door: one-way` or `Door: two-way`.
 - **Tickets on the Head line only.** A `Tickets:` field in the body counted. The note needs exactly one Head line carrying it, and a `Tickets:` field anywhere else is an error.
+
+## Changes after the fourth independent review (2026-12-17)
+
+Source: `review4.txt` in the retro-apply task folder. Each fix has a fixture that the bc2434d scripts get wrong and the current ones get right.
+- **Lines count only in their own section, outside code fences.** A waiver line quoted in a fenced block under Findings made a one-way ticket ready for ship. The check now ignores fenced blocks, reads review and waiver lines only under Scope, and fails when `## Stored state`, `## Spec questions` or another record section appears twice, because the first copy used to win.
+- **Open must-fix is exactly "none".** "none of the saves survive reload", or items indented under `none`, used to read as none.
+- **Rerun numbers start at -2,** as documented (the first run has no suffix); -0 and -1 fail.
+- **Smaller fixes.** CRLF files read as LF; a quoted `"Tickets:"` in note prose is no longer a second field; index rows without a trailing pipe are read, not skipped.

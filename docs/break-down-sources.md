@@ -70,3 +70,9 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 
 - **Who may sign.** A review of the first version showed that any name passed as the user's and that a delegate prefix matched another delegate. The user decided that AGENTS.md names the user on a `Decision owner:` line and each delegate on a `Decision delegate: <name>: <scope>` line, matched exactly; setup-project writes both in its managed block. The Done rule also now requires Overall exactly "ready for ship", orders reruns by Run time and rerun number, and finds ship notes by their `Tickets:` line so PR-numbered notes count.
 - **Index cells (second review).** The Done cell is exactly `[ ]` or `[x]`, there is one tickets table, and a blank Door falls back to the ticket's `Door:` line, else fails as one-way. A delegate's scope is documented as not machine-checked.
+
+## Changes after the fourth independent review (2026-12-17)
+
+- **A decision counts only in its own ticket's `## Record`.** A row could link another ticket's file and borrow its `User decision:` line, and a decision quoted in a code fence counted. The ticket template now has a `## Record` section for decision lines; the record check reads only that section of the file the row links, and the link must be `NN-<slug>.md` for the row's own number. Decision lines elsewhere in the ticket are reported and do not count.
+- **Door from the Risk section.** The fallback reads only the `Door:` line under `## Risk`, outside fences, and accepts the documented "(inferred)" mark (`Door: two-way (inferred)`).
+- **Rows without a trailing pipe** are read as rows; before, a ticked row written that way was skipped and escaped the Done rule.

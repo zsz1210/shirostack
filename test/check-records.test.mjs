@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
@@ -27,6 +27,8 @@ const greenCases = [
   ["green-review-waived", "one-way stored-data ticket ticked with the Decision owner's waiver"],
   ["green-review-found-must-fix", "a review with must-fix, Overall back to the executor and no tick"],
   ["green-rerun-later-wins", "a passing -2 rerun in the same minute wins over a failing original"],
+  ["green-door-inferred", "a ticket Door line marked (inferred) is read as its door"],
+  ["green-ship-note-quoted-tickets", "a quoted \"Tickets:\" in note prose is not a second field"],
 ];
 for (const [name, what] of greenCases) {
   test(`${name}: ${what}`, () => {
@@ -86,6 +88,20 @@ const redCases = [
   // Index schema
   ["red-index-no-hash-column", 1, /index\.md:5: tickets table lacks column\(s\) #/],
   ["red-index-short-row", 1, /index\.md:7: row has 1 cells, its table header has 5/],
+  // Fourth review
+  ["red-duplicate-stored-state", 1, /has 2 `## Stored state` sections; keep exactly one/],
+  ["red-duplicate-spec-questions", 1, /has 2 `## Spec questions` sections; keep exactly one/],
+  ["red-waiver-in-fence", 2, /one-way door that changes stored data, with no `Independent review:`/],
+  ["red-waiver-outside-scope", 2, /one-way door that changes stored data, with no `Independent review:`/],
+  ["red-decision-in-fence", 1, /row 01 is ticked, but its latest verify record .* is not ready for ship/],
+  ["red-decision-outside-record", 2, /01-demo\.md: has 1 `User decision:` line\(s\) outside its `## Record` section/],
+  ["red-door-in-fence", 2, /one-way door that changes stored data/],
+  ["red-ship-mustfix-none-sentence", 1, /ship note 01-ship-abc1234\.md lists an open must-fix/],
+  ["red-ship-mustfix-after-none", 1, /ship note 01-ship-abc1234\.md lists an open must-fix/],
+  ["red-index-row-no-trailing-pipe", 1, /index\.md:7: row 01 is ticked, but its latest verify record/],
+  ["red-row-links-other-ticket", 2, /row 01: Ticket link "04-demo\.md" is not this row.s own ticket file/],
+  ["red-rerun-suffix-one", 2, /verification-1\.md: rerun number -1 is invalid/],
+  ["red-rerun-suffix-zero", 2, /verification-0\.md: rerun number -0 is invalid/],
 ];
 for (const [name, count, pattern] of redCases) {
   test(`${name}: exits 1 with a file and row message`, () => {
@@ -113,11 +129,23 @@ test("--rev reads the committed records, not the working tree", () => {
   git("init", "-q");
   git("add", ".");
   assert.equal(git("commit", "-qm", "red").status, 0);
-  writeFileSync(join(tmp, "tasks/demo/01-demo.md"), "# 01\n\nUser decision: 2026-12-17 alice: accept the manual check as done.\n");
+  writeFileSync(join(tmp, "tasks/demo/01-demo.md"), "# 01\n\n## Record\n- User decision: 2026-12-17 alice: accept the manual check as done.\n");
   assert.equal(run([tmp, "--records", "tasks/demo"]).code, 0);
   const r = run([tmp, "--rev", "HEAD", "--records", "tasks/demo"]);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /row 01 is ticked/);
   assert.match(r.out, /at HEAD \([0-9a-f]{12}\)/);
   assert.equal(run([tmp, "--rev", "no-such-rev", "--records", "tasks/demo"]).code, 2);
+});
+
+// CRLF line ends read the same as LF.
+test("CRLF copy of the green fixture passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "check-records-crlf-"));
+  try {
+    cpSync(fixture("green"), dir, { recursive: true });
+    const crlf = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) crlf(p); else writeFileSync(p, readFileSync(p, "utf8").replace(/\n/g, "\r\n")); } };
+    crlf(dir);
+    const r = run([dir]);
+    assert.equal(r.code, 0, r.out);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

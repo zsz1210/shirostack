@@ -9,7 +9,9 @@
 //      must-fix) or an `Independent review waived:` line signed by the Decision owner, never both.
 //   C6 a ticked Done box needs the latest verify record (by Run time, then rerun number) with
 //      Overall exactly "ready for ship" and no ship note for the ticket listing an open must-fix,
-//      or a `User decision:` line signed by the Decision owner or a listed delegate (AGENTS.md).
+//      or a `User decision:` line, in the `## Record` section of the row's own ticket file, signed
+//      by the Decision owner or a listed delegate (AGENTS.md).
+// Lines inside code fences never count; CRLF reads as LF; each documented section appears once.
 // Dependency-free: node:* built-ins only. With --rev it reads one commit through git and writes nothing.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -63,7 +65,7 @@ function makeFs(repo, rev) {
     return {
       label: `${rev} (${sha.slice(0, 12)})`,
       type,
-      read: (p) => (type(p) === "file" ? git(["show", `${sha}:${p}`]) : null),
+      read: (p) => (type(p) === "file" ? prep(git(["show", `${sha}:${p}`])) : null),
       list: (dir) => entries(`${dir.replace(/\/+$/, "")}/`).map((e) => ({ name: posix.basename(e.path), dir: e.type === "tree" })),
     };
   }
@@ -74,14 +76,27 @@ function makeFs(repo, rev) {
   return {
     label: null,
     type,
-    read: (p) => (type(p) === "file" ? readFileSync(join(repo, p), "utf8") : null),
+    read: (p) => (type(p) === "file" ? prep(readFileSync(join(repo, p), "utf8")) : null),
     list: (dir) => readdirSync(join(repo, dir), { withFileTypes: true }).map((d) => ({ name: d.name, dir: d.isDirectory() })),
   };
 }
 
+// Normalize line endings, and blank every line inside a fenced code block (keeping line numbers),
+// so examples in fences never count as fields, sections or table rows.
+function prep(text) {
+  let fence = null;
+  return text.replace(/\r\n?/g, "\n").split("\n").map((l) => {
+    const m = l.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) { if (m && m[1][0] === fence[0] && m[1].length >= fence.length) fence = null; return ""; }
+    if (m) { fence = m[1]; return ""; }
+    return l;
+  }).join("\n");
+}
+
 const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
-const isRow = (l) => /^\s*\|.*\|\s*$/.test(l);
-const isSep = (l) => /^\s*\|[\s:|-]+\|\s*$/.test(l);
+// A table row is any non-blank line with a pipe; leading and trailing pipes are optional (GFM).
+const isRow = (l) => l.trim() !== "" && l.includes("|");
+const isSep = (l) => /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(l);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const unquote = (s) => s.replace(/`/g, "").trim();
 
@@ -89,7 +104,7 @@ const unquote = (s) => s.replace(/`/g, "").trim();
 function tables(lines, offset = 0) {
   const out = [];
   for (let i = 0; i + 1 < lines.length; i++) {
-    if (!(isRow(lines[i]) && isSep(lines[i + 1]))) continue;
+    if (!(isRow(lines[i]) && lines[i].trim().startsWith("|") && isSep(lines[i + 1]))) continue;
     const t = { header: cells(lines[i]).map((c) => c.toLowerCase()), line: offset + i + 1, rows: [] };
     let j = i + 2;
     for (; j < lines.length && isRow(lines[j]); j++) t.rows.push({ cells: cells(lines[j]), line: offset + j + 1 });
@@ -177,11 +192,18 @@ function checkFolder(fs, folder, ids) {
         if (!/^\d{2}$/.test(num)) { at("index.md", r.line, `ticket number "${num}" is not two digits`); continue; }
         const doneCell = col(r, "done");
         if (doneCell !== "[ ]" && doneCell !== "[x]") at("index.md", r.line, `row ${num}: Done cell "${doneCell}" must be exactly [ ] or [x]`);
-        const file = (col(r, "ticket").match(/\]\(([^)]+)\)/) || [])[1] ?? null;
-        // Door: the index cell, else the ticket file's Risk line; unknown counts as one-way.
-        let door = col(r, "door").trim().toLowerCase();
-        if (door !== "one-way" && door !== "two-way") {
-          const fromTicket = ((file ? fs.read(`${folder}/${file}`) : null) ?? "").match(/^Door:[ \t]*(one-way|two-way)(?=[ \t]*(?:·|$))/m);
+        // The link must be this row's own ticket file: NN-<slug>.md in this folder, NN = the row number.
+        let file = (col(r, "ticket").match(/\]\(([^)]+)\)/) || [])[1] ?? null;
+        if (!file || !new RegExp(`^${num}-[^/\\\\]+\\.md$`).test(file) || /^\d+-(verify|ship)-/.test(file)) {
+          at("index.md", r.line, `row ${num}: Ticket link "${file ?? "(none)"}" is not this row's own ticket file \`${num}-<slug>.md\` in this folder`);
+          file = null;
+        }
+        // Door: the index cell, else the `Door:` field in the ticket's Risk section; unknown counts as one-way.
+        const doorRe = /^(one-way|two-way)(?:\s*\([^)]*\))?$/;
+        let door = (col(r, "door").trim().toLowerCase().match(doorRe) || [])[1];
+        if (!door) {
+          const risk = section((file ? fs.read(`${folder}/${file}`) : null) ?? "", "Risk");
+          const fromTicket = risk?.body.map((l) => l.match(/^Door:[ \t]*(one-way|two-way)(?:[ \t]*\([^)]*\))?(?=[ \t]*(?:·|$))/)).find(Boolean);
           if (fromTicket) door = fromTicket[1];
           else { at("index.md", r.line, `row ${num}: Door "${col(r, "door")}" is not one-way or two-way, and the ticket file has no \`Door: one-way | two-way\` line; treated as one-way`); door = "one-way"; }
         }
@@ -207,7 +229,12 @@ function checkFolder(fs, folder, ids) {
   for (const name of files.filter((n) => /^\d+-verify-/.test(n))) {
     const m = name.match(/^(\d{2})-verify-([0-9a-f]{7,40})-(verification|self-check)(?:-(\d+))?\.md$/);
     if (!m) { at(name, 0, "file name is not `NN-verify-<short sha>-<verification|self-check>[-N].md`"); continue; }
+    if (m[4] && (Number(m[4]) < 2 || m[4].startsWith("0"))) { at(name, 0, `rerun number -${m[4]} is invalid; reruns are numbered -2, -3, … (the first run has no suffix)`); continue; }
     const text = fs.read(`${folder}/${name}`) ?? "";
+    for (const h of ["Spec axis", "Standards axis", "Stored state", "Scope", "Spec questions"]) {
+      const n = (text.match(new RegExp(`^##\\s+${h}\\b`, "gim")) ?? []).length;
+      if (n > 1) at(name, 0, `has ${n} \`## ${h}\` sections; keep exactly one`);
+    }
     const runRaw = (text.match(/·\s*Run:\s*([^·\n]*?)(?:\s+[A-Z]{2,5})?\s*(?:·|$)/m) || [])[1];
     const v = {
       name, text, num: m[1], suffix: m[4] ? Number(m[4]) : 1,
@@ -272,8 +299,10 @@ function checkFolder(fs, folder, ids) {
       }
     }
     // C2: review and waiver lines
-    const reviews = text.match(/^Independent review: .*$/gm) ?? [];
-    const waivers = text.match(/^Independent review waived: .*$/gm) ?? [];
+    // Only lines in the Scope section count (fenced examples are already blanked).
+    const scope = (section(text, "Scope")?.body ?? []).join("\n");
+    const reviews = scope.match(/^Independent review: .*$/gm) ?? [];
+    const waivers = scope.match(/^Independent review waived: .*$/gm) ?? [];
     let reviewOk = false;
     let waiverOk = false;
     if (reviews.length > 1 || waivers.length > 1) at(name, 0, "more than one independent review or waiver line; keep one");
@@ -319,7 +348,8 @@ function checkFolder(fs, folder, ids) {
     const text = fs.read(`${folder}/${n}`) ?? "";
     const heads = text.match(/^Head:.*$/gm) ?? [];
     const tf = heads.length === 1 ? [...heads[0].matchAll(/(?:^|·)[ \t]*Tickets:([^·\n]*)/g)] : [];
-    const everywhere = (text.match(/Tickets:/g) ?? []).length;
+    // A Tickets field is `Tickets:` at the start of a line or after a ` · ` separator; prose mentions do not count.
+    const everywhere = (text.match(/(?:^|·)[ \t]*Tickets:/gm) ?? []).length;
     let tickets = [];
     if (heads.length !== 1) at(n, 0, `has ${heads.length} \`Head:\` lines; the note needs exactly one, carrying \`Tickets: NN, NN\``);
     else if (tf.length !== 1) at(n, 0, tf.length ? "has more than one `Tickets:` field on its Head line; keep one" : "declares no `Tickets: NN, NN` field on its Head line; the record check cannot tell which tickets it covers");
@@ -332,16 +362,27 @@ function checkFolder(fs, folder, ids) {
         for (const t of tickets) if (!rows.some((r) => r.num === t)) at(n, 0, `Tickets field names ${t}, which is not a row of the index`);
       }
     }
-    const mf = text.match(/^\s*-\s*open must-fix:\s*(.*)$/mi);
-    return { name: n, tickets, open: mf && !/^none\b/i.test(mf[1].trim()) };
+    // Open must-fix: every `- open must-fix:` value must be exactly "none", with no indented items under it.
+    const lines = text.split("\n");
+    let open = false;
+    lines.forEach((l, k) => {
+      const m = l.match(/^\s*[-*]\s*open must-fix:\s*(.*?)\s*$/i);
+      if (!m) return;
+      if (m[1] !== "none") open = true;
+      for (let j = k + 1; j < lines.length && /^\s{2,}[-*]\s+\S/.test(lines[j]); j++) open = true;
+    });
+    return { name: n, tickets, open };
   });
 
   // C6 ticked rows
   for (const r of rows.filter((x) => x.done)) {
     const where = (msg) => at("index.md", r.line, `row ${r.num} is ticked, but ${msg}`);
     const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
-    if (text === null) { where(`its ticket file ${r.file ?? "(no link)"} is missing`); continue; }
-    const dls = text.split("\n").filter((l) => /^\s*(?:[-*]\s+)?User decision:/.test(l));
+    if (text === null) { where(r.file ? `its ticket file ${r.file} is missing` : "it has no link to its own ticket file, so no decision can count"); continue; }
+    // Only User decision lines in this ticket's own `## Record` section count.
+    const dls = (section(text, "Record")?.body ?? []).filter((l) => /^\s*(?:[-*]\s+)?User decision:/.test(l));
+    const stray = text.split("\n").filter((l) => /^\s*(?:[-*]\s+)?User decision:/.test(l)).length - dls.length;
+    if (stray > 0) at(r.file, 0, `has ${stray} \`User decision:\` line(s) outside its \`## Record\` section; they do not count`);
     if (dls.length) {
       for (const dl of dls) {
         const m = dl.replace(/^\s*(?:[-*]\s+)?User decision:\s*/, "").match(/^(\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/);

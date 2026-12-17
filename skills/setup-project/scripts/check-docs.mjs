@@ -46,7 +46,7 @@ function makeReader(repo, rev) {
     const read = (path) => {
       const e = git(["ls-tree", "-z", sha, "--", path]).split("\0").filter(Boolean).find((l) => l.split("\t")[1] === path);
       if (!e || e.split(" ")[1] !== "blob") return null;
-      return git(["show", `${sha}:${path}`]);
+      return git(["show", `${sha}:${path}`]).replace(/\r\n?/g, "\n");
     };
     read.label = `${rev} (${sha.slice(0, 12)})`;
     return read;
@@ -54,22 +54,23 @@ function makeReader(repo, rev) {
   const read = (path) => {
     try { if (!statSync(join(repo, path)).isFile()) return null; }
     catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") return null; throw e; }
-    return readFileSync(join(repo, path), "utf8");
+    return readFileSync(join(repo, path), "utf8").replace(/\r\n?/g, "\n");
   };
   read.label = repo;
   return read;
 }
 
 const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
-const isRow = (line) => /^\s*\|.*\|\s*$/.test(line);
-const isSeparator = (line) => /^\s*\|[\s:|-]+\|\s*$/.test(line);
+// A table row is any non-blank line with a pipe; leading and trailing pipes are optional (GFM).
+const isRow = (line) => line.trim() !== "" && line.includes("|");
+const isSeparator = (line) => /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line);
 const codeOrText = (cell) => ((cell.match(/`([^`]+)`/) || [])[1] ?? cell).trim();
 
 function tables(text) {
   const lines = text.split("\n");
   const out = [];
   for (let i = 0; i < lines.length; i++) {
-    if (isRow(lines[i]) && i + 1 < lines.length && isSeparator(lines[i + 1])) {
+    if (isRow(lines[i]) && lines[i].trim().startsWith("|") && i + 1 < lines.length && isSeparator(lines[i + 1])) {
       const t = { header: cells(lines[i]).map((c) => c.toLowerCase()), line: i + 1, rows: [] };
       let j = i + 2;
       for (; j < lines.length && isRow(lines[j]); j++) t.rows.push({ cells: cells(lines[j]), line: j + 1 });
@@ -104,9 +105,9 @@ function parseInvocation(raw) {
   if (e) return { error: e };
   const sub = t[i];
   if (!sub) return { error: "names no script" };
-  if (pm === "npm") {
-    if (sub === "test" || sub === "t" || sub === "tst") return { script: "test" };
-    if (sub === "start") return { script: "start" };
+  let script = null;
+  if (pm === "npm" && ["test", "t", "tst", "start"].includes(sub)) script = sub === "start" ? "start" : "test";
+  else if (pm === "npm") {
     if (sub !== "run" && sub !== "run-script") return { error: `runs \`npm ${sub}\`, not a script` };
     i++;
   } else if (pm === "bun") {
@@ -114,14 +115,17 @@ function parseInvocation(raw) {
     i++;
   } else if (sub === "run" || sub === "run-script") i++;
   else if (BUILTINS[pm].has(sub)) return { error: `runs the built-in \`${pm} ${sub}\`, not a script` };
-  e = flags();
-  if (e) return { error: e };
-  if (!t[i] || t[i] === "--") return { error: "names no script" };
-  // After the script, a flag is read by the package manager (`npm run test --help` prints usage); only args after `--` are safe.
+  if (!script) {
+    e = flags();
+    if (e) return { error: e };
+    if (!t[i] || t[i] === "--") return { error: "names no script" };
+    script = t[i];
+  }
+  // After the script (also after `npm test`), a flag is read by the package manager (`npm test --help` prints usage); only args after `--` are safe.
   for (let j = i + 1; j < t.length && t[j] !== "--"; j++) {
     if (t[j].startsWith("-")) return { error: `uses the flag ${t[j]} after the script name; pass script arguments after \`--\`` };
   }
-  return { script: t[i] };
+  return { script };
 }
 
 function pointer(agents, heading) {
@@ -136,7 +140,10 @@ function pointer(agents, heading) {
 }
 
 const STATUS = /^(pass|fail|skip|not run|missing|planned)(?:\s+\((.+)\)|:\s+(\S.*))?$/;
-const COUNT = /\d+\s*\/\s*\d+|\b\d+\s+(?:tests?|specs?|cases?|files?|suites?|assertions?|passed|failed|passing|failing)\b/i;
+// A count: N/M, "N tests", "tests: N", or a note that is only a number. Dates (2026-12-17, 2026/12/17) are removed first.
+const COUNT_WORDS = "tests?|specs?|cases?|files?|suites?|assertions?|passed|failed|passing|failing|skipped|checks?";
+const COUNT = new RegExp(`\\d+\\s*\\/\\s*\\d+|\\b\\d+\\s+(?:${COUNT_WORDS})\\b|\\b(?:${COUNT_WORDS})\\s*[:=]?\\s*\\d+|\\(\\s*\\d+\\s*\\)|:\\s*\\d+\\s*$`, "i");
+const hasCount = (status) => COUNT.test(status.replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ""));
 
 function checkDocs(read) {
   const problems = [];
@@ -195,7 +202,7 @@ function checkDocs(read) {
     const m = status.match(STATUS);
     if (!m) problems.push(`${basePath}:${r.line}: row "${r.cells[0]}": Status "${status}" must be pass, fail, skip, not run, missing or planned, optionally followed by " (<note>)" or ": <reason>"`);
     else if ((m[1] === "skip" || m[1] === "not run") && !(m[2] || m[3])) problems.push(`${basePath}:${r.line}: row "${r.cells[0]}": Status "${status}" needs its reason, as "${m[1]}: <reason>"`);
-    if (COUNT.test(status)) problems.push(`${basePath}:${r.line}: row "${r.cells[0]}": Status "${status}" stores a test count; write only the status word (counts drift with every change and belong in verify records)`);
+    if (hasCount(status)) problems.push(`${basePath}:${r.line}: row "${r.cells[0]}": Status "${status}" stores a test count; write only the status word (counts drift with every change and belong in verify records)`);
   }
   for (const step of steps) {
     if (!runs.has(step)) problems.push(`${basePath}: no row whose Command runs gate step \`${step}\` (exact script name); add a row for it`);
