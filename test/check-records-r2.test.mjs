@@ -223,3 +223,51 @@ test("A1: 'not decided' is no answer; a User decision naming spec OQn is; a date
   assert.equal(date.code, 1, date.out);
   assert.match(date.out, /row does not cite ticket 03/);
 });
+
+// Round 2 review 2 fixes
+test("C3 --head: a later rerun outside head's history does not hide the candidate at head; a merge is compared with its candidate-side parent", () => {
+  const dir = join(tmp, "git2");
+  mkdirSync(dir);
+  const git = (...a) => { const r = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git("init", "-q", "-b", "main");
+  cpSync(join(green, "AGENTS.md"), join(dir, "AGENTS.md"));
+  writeFileSync(join(dir, "a.js"), "1\n");
+  git("add", "."); git("commit", "-qm", "code");
+  const cand = git("rev-parse", "HEAD");
+  git("checkout", "-qb", "side"); writeFileSync(join(dir, "side.js"), "x\n"); git("add", "."); git("commit", "-qm", "off-branch code");
+  const off = git("rev-parse", "HEAD");
+  git("checkout", "-q", "main");
+  cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
+  const d = join(dir, "tasks/demo");
+  for (const t of ["01", "02", "03", "04"]) sub(d, `${t}-verify-abc1234-verification.md`, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${cand}`);
+  writeFileSync(join(d, "02-verify-abc1234-verification-2.md"), readFileSync(join(d, "02-verify-abc1234-verification.md"), "utf8").replace(cand, off).replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 02:00"));
+  git("add", "."); git("commit", "-qm", "records");
+  const ok = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
+  assert.equal(ok.code, 0, ok.out);
+  git("checkout", "-qb", "other", cand); writeFileSync(join(dir, "other.js"), "y\n"); git("add", "."); git("commit", "-qm", "unverified code");
+  git("checkout", "-q", "main");
+  git("merge", "-q", "--no-ff", "-m", "merge other", "other");
+  const red = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
+  assert.equal(red.code, 1, red.out);
+  assert.match(red.out, /changes other\.js, outside tasks\/demo\//);
+  assert.doesNotMatch(red.out, /side\.js/);
+});
+test("C3: an exact record file name in a claim means that record only; two claims are both read", () => {
+  const r = run([project((d) => {
+    writeFileSync(join(d, "01-verify-abc1234-verification-2.md"), readFileSync(join(d, "01-verify-abc1234-verification.md"), "utf8").replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 02:00").replace("- SQ1: rule 6 stuck can never be reached in play (exhaustive search).", "none"));
+    writeFileSync(join(d, "43-ship-abc1234.md"), note("01-verify-abc1234-verification-2.md SQ4 is missing from the index, 01-verify-abc1234-verification.md SQ1 is missing from the index"));
+  }), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /has rows for 01-verify-abc1234-verification\.md SQ1;/);
+});
+test("A1: each spec OQ marker is read on its own; a date in a citation is not a ticket", () => {
+  const two = run([project((d) => appendFileSync(join(d, "03-demo.md"), "- Spec OQ2 decided: blue. Spec OQ3 is not decided yet.\n")), "--records", "tasks/demo"]);
+  assert.equal(two.code, 1, two.out);
+  assert.match(two.out, /answers spec OQ2 in its Record/);
+  assert.doesNotMatch(two.out, /spec OQ3/);
+  const date = run([project((d) => { answerOq(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | sent to grill |\n| spec OQ2 | Words | decided (ticket 04, 2026-12-03) |"); }), "--records", "tasks/demo"]);
+  assert.equal(date.code, 1, date.out);
+  assert.match(date.out, /row does not cite ticket 03/);
+  const list = run([project((d) => { answerOq(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | sent to grill |\n| spec OQ2 | decided in the Records of tickets 01 (levels 01–06) and 03 (words) | decided (see text) |"); }), "--records", "tasks/demo"]);
+  assert.equal(list.code, 0, list.out);
+});
