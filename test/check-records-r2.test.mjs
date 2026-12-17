@@ -106,6 +106,7 @@ test("C3 --head: green after record-only commits, red after a code commit, older
   const cand = git("rev-parse", "HEAD");
   cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
   for (const t of ["01", "02", "03", "04"]) sub(join(dir, "tasks/demo"), `${t}-verify-abc1234-verification.md`, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${t === "02" ? cand : older}`);
+  writeFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification-2.md"), readFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification.md"), "utf8").replace(cand, "f".repeat(40)).replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 00:30"));
   git("add", "."); git("commit", "-qm", "record commit");
   const ok = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(ok.code, 0, ok.out);
@@ -292,4 +293,6 @@ test("A1: every marker in one sentence counts; a Ticket path in another folder i
   assert.match(other.out, /name ticket tasks\/other\/02-demo\.md in their `Ticket:` field, not 02-demo\.md/);
   const same = run([project((d) => sub(d, "02-verify-abc1234-verification.md", "Ticket: 02-demo.md", "Ticket: tasks/demo/02-demo.md")), "--records", "tasks/demo"]);
   assert.equal(same.code, 0, same.out);
+  const dot = run([project((d) => sub(d, "02-verify-abc1234-verification.md", "Ticket: 02-demo.md", "Ticket: ./02-demo.md")), "--records", "tasks/demo"]);
+  assert.equal(dot.code, 0, dot.out);
 });

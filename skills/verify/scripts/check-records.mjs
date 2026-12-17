@@ -292,8 +292,9 @@ function checkFolder(fs, folder, ids, range) {
       ticketPath: ((text.match(/^Ticket:[ \t]*([^·\n]*?)[ \t]*(?:·|$)/m) || [])[1] ?? "").replace(/`/g, "").trim(),
     };
     // A Ticket path with folders must be this folder's file; a bare file name is read in this folder.
-    v.ticket = !v.ticketPath ? null : !v.ticketPath.includes("/") ? v.ticketPath
-      : posix.dirname(posix.normalize(v.ticketPath).replace(/^\.\//, "")) === posix.normalize(folder).replace(/\/+$/, "") ? posix.basename(v.ticketPath) : v.ticketPath;
+    const tp = v.ticketPath && posix.normalize(v.ticketPath).replace(/^\.\//, "");
+    v.ticket = !tp ? null : !tp.includes("/") ? tp
+      : posix.dirname(tp) === posix.normalize(folder).replace(/\/+$/, "") ? posix.basename(tp) : v.ticketPath;
     verify.push(v);
     if (!v.run) at(name, 0, "no valid `Run: <YYYY-MM-DD HH:MM>` in the header; reruns cannot be ordered without it");
     const overallCount = (text.match(/^Overall:/gm) ?? []).length;
@@ -563,16 +564,19 @@ function checkFolder(fs, folder, ids, range) {
       const recs = verify.filter((v) => v.num === r.num && v.ticket === r.file && v.mode === "verification" && v.run).sort((a, b) => b.run.localeCompare(a.run) || b.suffix - a.suffix);
       if (recs.length) withRecords++;
       // The newest candidate in head's history counts (a later run on an older commit does not replace it).
+      // Unusable records (no full Candidate, a commit not in this clone) are reported only when no record is usable.
       const shas = [];
+      const unusable = [];
       for (const rec of recs) {
-        if (!rec.candidate) { at(rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"); continue; }
+        if (!rec.candidate) { unusable.push([rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"]); continue; }
         let sha;
         try { sha = range.git(["rev-parse", "--verify", "--quiet", `${rec.candidate}^{commit}`]).trim(); }
-        catch { at("index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`); continue; }
+        catch { unusable.push(["index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`]); continue; }
         if (anc(sha, range.head)) shas.push(sha);
       }
       const top = shas.find((x) => !shas.some((y) => y !== x && anc(x, y)));
       if (top) full.set(top, [...(full.get(top) ?? []), r.num]);
+      else for (const u of unusable) at(...u);
     }
     if (withRecords && !full.size) at("index.md", 0, `--head ${range.label}: no verified candidate of this folder is in its history, so nothing after a candidate can be checked`);
     const inHead = [...full.keys()];
