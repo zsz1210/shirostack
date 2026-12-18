@@ -7,4 +7,4 @@ Status: ready
 Door: two-way (inferred) · Blast radius: demo.
 
 ## Record
-- User decision: 2026-12-17 alice: the picture review is done and accepted.
+- User decision: 2026-12-17 alice: accept-candidate abc1234: the picture review is done and accepted.

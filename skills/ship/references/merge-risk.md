@@ -1,6 +1,6 @@
 # Merge risk
 
-Read this in step 1 for choosing each ticket's record and the stale-record rule, and in steps 2 and 3 to judge the door and the safety fact.
+Read this in step 1 for choosing each ticket's record and the stale-record rule, and in steps 2 and 3 to judge the door, the stakes and the safety fact.
 
 ## Door: what does it cost to undo after merge?
 
@@ -19,13 +19,17 @@ Unsure: one-way, with the reason you are unsure. Diff size does not decide the d
 
 Evidence for the door is a file in the diff (the down step, the sending code) or a command result. The author's "easy to revert" in the PR text is not evidence.
 
+## Stakes: what does the user lose if this fails?
+
+Ask it beside the door and write the answer in the note's Door reason. Stakes size the checks, not the door: low-stakes stored data (two UI preferences that fall back to their defaults) stays one-way when a revert cannot restore it, but needs no probe, and its review may be the owner's waiver (verify's [stored-state.md](../../verify/references/stored-state.md), Stakes).
+
 ## Safety fact
 
 Name the one fact the change is safe because of, and prove it by running real code, per verify's [evidence rules](../../verify/references/evidence-rules.md) ("Blast radius: one safety fact"). Prefer the verify record's fact when the record is current. Write proved with the command and its result, or unproven with why.
 
 ## Choosing the verify record
 
-A ticket can have several records (self-check, reruns, `-2`, `-3` suffixes). "Latest" means the latest Run time, then the highest `-N` rerun number (numeric: `-10` after `-9`); a record without a valid Run time, or two records tied on both, make the choice ambiguous: say so and ask the user. Use the latest Mode verification record whose Candidate is the head, or an ancestor of head followed only by record-only commits (stale rule below); a later self-check does not replace it. With none, use the latest Mode verification record; it is stale, also when its Candidate is not an ancestor of head. With only self-checks, use the latest one and label it self-check; it is never passed verification.
+A ticket can have several records (self-check, reruns, `-2`, `-3` suffixes). "Latest" means the latest Run time, then the highest `-N` rerun number (numeric: `-10` after `-9`); a record without a valid Run time, or two records tied on both, make the choice ambiguous: say so and ask the user. Take the newest verified candidate that is the head or an ancestor of head, and use its latest Mode verification record; a later run on an older candidate, or a later self-check, does not replace it (stale rule below). With none, use the latest Mode verification record; it is stale, also when its Candidate is not an ancestor of head. With only self-checks, use the latest one and label it self-check; it is never passed verification.
 
 ## Stale verify record
 

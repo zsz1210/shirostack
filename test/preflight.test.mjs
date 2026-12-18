@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 
@@ -258,7 +258,7 @@ test("--also clone, archive, sed-i: tried in scratch and session-checked", () =>
 test("--verbose prints each command; an unknown revision refuses the worktree", () => {
   const r = run([repo, "--scratch", scratch, "--rev", "no-such-rev", "--verbose"]);
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /^# worktree: git -C .* worktree add --detach .* no-such-rev$/m);
+  assert.match(r.out, /^# worktree: git worktree add --detach .* no-such-rev$/m);
   assert.match(r.out, /^worktree: refused \(environment\): exit \d+: /m);
 });
 
@@ -270,4 +270,103 @@ test("usage errors exit 2", () => {
   assert.equal(run(["--permission-mode", "yolo"]).code, 2);
   assert.equal(run(["--settings", join(tmp, "missing.json")]).code, 2);
   assert.equal(run(["--help"]).code, 0);
+});
+
+// The session rules are judged before anything runs: a command the session refuses or asks about never runs here.
+test("a --check, --setup or --server the session refuses is reported and never run", () => {
+  const mark = (name) => join(tmp, `ran-${name}`);
+  const touch = (name) => `node -e "require('fs').writeFileSync(process.argv[1], 'x')" ${mark(name)}`;
+  const r = run([repo, "--scratch", scratch, "--allowed-tools", ALL, "--check", `c=${touch("check")}`, "--server", `${touch("server")} && sleep 5`, "--server-wait", "500"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^c: refused \(session\): no allow rule for node -e /m);
+  assert.match(r.out, /^server: refused \(session\): no allow rule for node -e .*, sleep 5$/m);
+  const denied = run([repo, "--scratch", scratch, "--disallowed-tools", "Bash(node:*)", "--setup", touch("setup"), "--check", `after=${touch("after")}`]);
+  assert.equal(denied.code, 1, denied.out);
+  assert.match(denied.out, /^setup: refused \(session\): denied by Bash\(node:\*\)$/m);
+  assert.match(denied.out, /^after: refused \(session\): denied by Bash\(node:\*\)$/m);
+  for (const m of ["check", "server", "setup", "after"]) assert.equal(existsSync(mark(m)), false, `${m} ran: ${r.out}${denied.out}`);
+});
+test("a refused --setup holds back the server and checks it prepares; an approval prompt runs nothing", () => {
+  const mark = join(tmp, "ran-held");
+  const r = run([repo, "--scratch", scratch, "--allowed-tools", `${ALL},Bash(node:*)`, "--setup", "touch nm", "--server", `node -e "require('fs').writeFileSync('${mark}', 's')"`, "--check", `t=node -e "require('fs').writeFileSync('${mark}', 'c')"`]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^setup: refused \(session\): no allow rule for touch nm$/m);
+  assert.match(r.out, /^server: refused: needs --setup, which was refused$/m);
+  assert.match(r.out, /^t: refused: needs --setup, which was refused$/m);
+  const hp = run([repo, "--scratch", scratch, "--allowed-tools", ALL, "--human-present", "--setup", `node -e "require('fs').writeFileSync('${mark}', 'a')"`, "--check", "t=true"]);
+  assert.equal(hp.code, 0, hp.out);
+  assert.match(hp.out, /^setup: needs approval: node -e /m);
+  assert.match(hp.out, /^t: needs approval: needs --setup, which needs approval$/m);
+  assert.equal(existsSync(mark), false, r.out + hp.out);
+});
+test("a worktree the session refuses is never created", () => {
+  const hooked = join(tmp, "hooked");
+  const mark = join(tmp, "ran-worktree");
+  mkdirSync(hooked);
+  const g = (...a) => spawnSync("git", ["-C", hooked, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { encoding: "utf8" });
+  g("init", "-q"); writeFileSync(join(hooked, "a.txt"), "a\n"); g("add", "."); g("commit", "-qm", "init");
+  // git worktree add runs post-checkout, so the marker shows whether it ran.
+  writeFileSync(join(hooked, ".git/hooks/post-checkout"), `#!/bin/sh\ntouch '${mark}'\n`);
+  chmodSync(join(hooked, ".git/hooks/post-checkout"), 0o755);
+  const r = run([hooked, "--scratch", scratch, "--disallowed-tools", "Bash(git worktree:*)"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^worktree: refused \(session\): denied by Bash\(git worktree:\*\)$/m);
+  assert.match(r.out, /^git-stage: refused: needs the throwaway worktree, which was refused$/m);
+  assert.equal(existsSync(mark), false, r.out);
+  assert.equal(run([hooked, "--scratch", scratch]).code, 0);
+  assert.equal(existsSync(mark), true, "the hook marks a worktree that was added");
+});
+test("--only tries one role's base operations and nothing else", () => {
+  const fresh = join(tmp, "only-scratch");
+  const reviewer = run([repo, "--scratch", fresh, "--only", "git-read"]);
+  assert.equal(reviewer.code, 0, reviewer.out);
+  assert.deepEqual(lines(reviewer.out), ["git-read: allowed"]);
+  assert.match(reviewer.out, /^preflight: 1 allowed, 0 refused \(session allowlist not checked\) \(only git-read\)\. OK$/m);
+  assert.equal(existsSync(fresh), false, "nothing written for a read-only role");
+  const stage = run([repo, "--scratch", scratch, "--only", "git-stage", "--check", "x=test -f a.txt"]);
+  assert.equal(stage.code, 0, stage.out);
+  assert.deepEqual(lines(stage.out), ["worktree: allowed", "git-stage: allowed", "x: allowed"]);
+  assert.equal(run([repo, "--only", "git-read,server"]).code, 2);
+});
+
+// Fix round 1 (stabilize-codex-review.md, MUST-FIX 1): an ask rule is judged like the runner judges it, and the
+// command judged is the command run.
+test("an ask rule needs no allow list and wins over a broad allow; the asked command never runs", () => {
+  const mark = join(tmp, "ran-asked");
+  let k = 0;
+  const settings = (permissions) => { const f = join(tmp, `ask-${++k}.json`); writeFileSync(f, JSON.stringify({ permissions })); return f; };
+  for (const permissions of [{ ask: ["Bash(touch:*)"] }, { allow: ["Bash"], ask: ["Bash(touch:*)"] }]) {
+    const f = settings(permissions);
+    const present = run([repo, "--scratch", scratch, "--only", "git-read", "--human-present", "--settings", f, "--check", `dummy=touch ${mark}`]);
+    assert.equal(existsSync(mark), false, `${JSON.stringify(permissions)}: the asked command ran\n${present.out}`);
+    assert.equal(present.code, 0, present.out);
+    assert.match(present.out, new RegExp(`^dummy: needs approval: touch ${mark}$`, "m"));
+    const unattended = run([repo, "--scratch", scratch, "--only", "git-read", "--settings", f, "--check", `dummy=touch ${mark}`]);
+    assert.equal(existsSync(mark), false, `${JSON.stringify(permissions)}: the asked command ran\n${unattended.out}`);
+    assert.equal(unattended.code, 1, unattended.out);
+    assert.match(unattended.out, /^dummy: refused \(session\): approval asked by Bash\(touch:\*\) for touch /m);
+  }
+});
+
+test("every git command the preflight runs is the command the session rules judged: no git -C", () => {
+  // A git first on PATH that logs each call before running the real one.
+  const real = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+  const bin = join(tmp, "logging-git");
+  const log = join(tmp, "git-calls.log");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "git"), `#!/bin/sh\nprintf '%s\\n' "git $*" >> '${log}'\nexec '${real}' "$@"\n`);
+  chmodSync(join(bin, "git"), 0o755);
+  const env = { PATH: `${bin}:${process.env.PATH}` };
+  const calls = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean) : []);
+  // A deny rule for a spelling the agent never types changes nothing, because nothing runs under that spelling.
+  const r = run([repo, "--scratch", scratch, "--only", "git-read,git-status,git-stage", "--disallowed-tools", "Bash(git -C:*)"], env);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(calls().filter((c) => c.startsWith("git -C")), [], r.out);
+  assert.ok(calls().some((c) => c.startsWith("git cat-file -e ")), calls().join("\n"));
+  // A deny rule for the command as typed stops it before it runs.
+  rmSync(log, { force: true });
+  const denied = run([repo, "--scratch", scratch, "--only", "git-read", "--disallowed-tools", "Bash(git cat-file:*)"], env);
+  assert.equal(denied.code, 1, denied.out);
+  assert.match(denied.out, /^git-read: refused \(session\): denied by Bash\(git cat-file:\*\)$/m);
+  assert.deepEqual(calls(), [], denied.out);
 });

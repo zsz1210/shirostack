@@ -8,7 +8,7 @@ Read this in step 2 to plan each check, and again in steps 3 and 4 when judging 
 - UI, CLI or API: drive it the way a user or caller would and record what you observed (screen state, printed output, response body and status).
 - Side effects: check the effect itself (file written, row stored, message sent), not only the return value. For a dry run, observe what it actually skipped.
 - Wrong surface: when the criterion needs a specific surface and the evidence comes only from another surface (a unit test for "the screen shows X"), the verdict is inconclusive, not pass, even when the right check was not run or forbidden and the other surface did run. The same applies when the project has no way to drive the needed surface: mark it inconclusive and list the missing surface as a gap.
-- Red before green: for a bug-fix criterion, run the same check on base and on candidate. It must fail on base and pass on candidate. If it passes on base, it does not prove the fix: mark inconclusive and say so.
+- Red before green: for a bug-fix criterion, run the same check on base and on candidate. It must fail on base and pass on candidate. If it passes on base, it does not prove the fix: mark inconclusive and say so. A fix for a must-fix works the same way with the rejected candidate as base: its repro test is written before the fix, fails on the rejected candidate sha and passes on the new one; without that red run, the must-fix stays open.
 - A criterion that is a measured number (performance, benchmark) is not run, with the reason "needs measurement discipline".
 
 ## What does not count
@@ -25,7 +25,7 @@ Read the test and imagine two edits:
 2. Change the internals without changing behaviour. The test should stay green. If it goes red, it tests implementation, not behaviour; note it.
 Also reject: tautological assertions (the expected value is computed by the code under test, or asserts what the setup just wrote), and mock drift (the mock returns something the real dependency no longer does).
 
-Break the behaviour for real, once per qualifying criterion, only when the ticket is a one-way door, or the only evidence for a criterion is a test this ticket added. Do it in a separate throwaway worktree, record the edit and the red result, then delete that worktree.
+Break the behaviour for real, once per qualifying criterion, only when the ticket is a one-way door, or the only evidence for a criterion is a test this ticket added. Do it in a throwaway worktree under the scratch folder, as with the planted bugs of [probe-kill-set.md](probe-kill-set.md); record the edit and the red result, then delete that worktree.
 
 ## Blast radius: one safety fact
 

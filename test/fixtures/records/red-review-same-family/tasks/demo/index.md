@@ -15,4 +15,4 @@ Spec: docs/specs/0001-demo.md
 | Question | Text | Status |
 | --- | --- | --- |
 
-Record format: 2
+Record format: 3

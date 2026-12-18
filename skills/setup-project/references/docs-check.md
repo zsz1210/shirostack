@@ -9,7 +9,7 @@ Read this in step 3 to propose it, and in step 5 to add it. It keeps the docs th
 1. The gate row does not name every gate step by its exact script name.
 2. The quality baseline has no row whose Command runs a gate step (exact script name).
 3. The baseline header is not `Date: <YYYY-MM-DD> · Commit: <sha> · Working tree: <clean | dirty: what>` (more ` · ` fields may follow).
-4. A baseline Status is not a status word with an optional ` (<note>)` or `: <reason>`, or stores a test count anywhere in the cell (`162`, `162/162`, `Tests run: 162`, `Failures: 0`; dates and exit codes are not counts).
+4. A baseline Status is not a status word with an optional ` (<note>)` or `: <reason>`. Numbers in the note are not read.
 5. A gate step is not a supported invocation: `npm run [flags] <script>`, `npm test`, `pnpm`/`yarn [run] [flags] <script>`, `bun run <script>`, where the only flags allowed are `--silent`, `-s` and `--if-present` before the script; script arguments go after `--`. Any other flag (`npm test --help` included) or shell syntax is reported as unsupported.
 
 Each message names the file, the line or row, and what to write.

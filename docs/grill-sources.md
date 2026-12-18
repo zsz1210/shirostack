@@ -24,3 +24,12 @@ The interview spends the user's time, so only the user should start it, and no o
 ## Change after the bead-sort trial retro (2026-12-17)
 
 - **Approved status (E3, one-off).** The approved spec in the trial still said `Status: draft`, and feedback later reasoned from that word. grill now sets the approved status (`approved`, or the project's own word) when it writes the spec. Source: the trial retro `20261217-retro.md`, event E3.
+
+## Changes after the big review (2026-12-19)
+
+Source: the stabilization review of b7017fb (Codex and Claude, `shirostack-big-review-20261219`). In the bead-sort trial (R4), a settings store holding two booleans took six Codex review rounds and two owner interruptions; 5 of the 9 must-fix findings in reviews 1 to 5 came from earlier fixes, and the round cap was copied into the spec's AC8, the driver and a test, which read it three ways.
+- **Stakes beside the door.** Decision 6 now asks what the user loses if the change fails, so a low-stakes store does not get the full stored-data ceremony only because it is one-way.
+- **Conflicting-history table.** An absolute or cross-writer promise gets a small table of histories, what an observer sees after each and the action the promise requires. Two histories that look the same but need opposite actions make the promise impossible to implement, and the owner changes it before break-down instead of the reviewers finding it one round at a time.
+- **Outcomes only.** Acceptance criteria state outcomes; process rules such as the review round cap live only in verify's stored-state.md.
+- **Cross-model spec check** is recommended for a one-way spec with high stakes, before break-down.
+- **Same commit.** A spec decision and the spec edit it implies land in one commit, so no row waits in a "spec edit pending" state.
