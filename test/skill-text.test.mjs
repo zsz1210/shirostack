@@ -118,7 +118,7 @@ test("round 3 C4: grill hands an amendment back with answers: <record> SQn", () 
   assert.match(s6, /In the same change, set each answered row to `decided \(spec amendment <date> Qn\)`/);
   assert.match(s6, /stale \(such as a Covers line\) in that ticket's Record, but never edit acceptance text that was already verified/);
   assert.match(doneWhen(s6), /every row an amendment answers has an `answers:` line and is decided in the same change/);
-  assert.doesNotMatch(read("skills/grill/SKILL.md"), /Witness/);
+  assert.match(step(read("skills/grill/SKILL.md"), 3), /witness in its own .Witness. column/);
 });
 
 test("round 3 NNR: review rows do not hold the spec open; a delegate writes Manual check (advisory)", () => {
@@ -170,4 +170,48 @@ test("round 3 C1: one shared preflight-server row, --setup, <free>, npx --no-ins
   assert.match(pf, /`refused \(permission\): <text>` \(EACCES, EPERM, sandbox\); `refused \(environment\): <text>` \(it started and failed: a missing module, a taken port\)/);
   assert.match(pf, /`refused \(environment\)` is fixed in the setup or the `preflight-server` row, not by granting permissions/);
   assert.match(read("skills/feedback/SKILL.md"), /with the AGENTS\.md `preflight-server` row as `--setup` and `--server`/);
+});
+
+test("round 3 O1: numeric and 'can happen' criteria carry a Witness, and break-down's gate requires it", () => {
+  const grill = step(read("skills/grill/SKILL.md"), 3);
+  assert.match(grill, /numeric target or a "can happen" claim a witness in its own `Witness` column/);
+  assert.match(grill, /a `Witness: …` line under the criterion/);
+  assert.match(grill, /A bound that shows only a necessary condition is not a witness/);
+  assert.match(grill, /When a later answer tightens a settled criterion, re-check its witness before you restate it/);
+  assert.match(doneWhen(grill), /every numeric or "can happen" criterion has a witness/);
+  const gate = step(read("skills/break-down/SKILL.md"), 1);
+  assert.match(gate, /a criterion with a numeric target or a "can happen" claim has a missing or empty `Witness`/);
+  assert.match(gate, /`n\/a` counts only for a criterion with neither/);
+  assert.match(gate, /The gate checks only that the witness is there; whether it holds stays a judgment/);
+  assert.match(doneWhen(gate), /missing criteria and witnesses are listed/);
+});
+
+test("round 3 C3: the probe names its kills from a 7-bug default set with 3 probe properties", () => {
+  const killSet = "](../../verify/references/probe-kill-set.md)";
+  const file = read("skills/break-down/references/ticket-file.md");
+  assert.match(file, /^- A stored-data ticket names its probe .*`- Probe: .*; kills: [^`]+`/m);
+  assert.match(file, /`kills: <named planted bugs>`/);
+  assert.ok(file.includes(killSet));
+  const checks = read("skills/break-down/references/ticket-checks.md");
+  assert.match(checks, /^10\. Stored data: .*Its `Probe:` line ends with `kills: <named planted bugs>`/m);
+  assert.ok(checks.includes(killSet));
+  const stored = read("skills/verify/references/stored-state.md");
+  assert.match(stored, /Before the first independent review, the implementer plants the bugs in \[probe-kill-set\.md\]\(probe-kill-set\.md\) one at a time as throwaway patches \(the default 7 for a read-merge-write storage layer\)/);
+  assert.match(stored, /print the seed and run number, and have the three probe properties there\. The results table goes in the ticket's Record/);
+  assert.match(stored, /The kill set never replaces the independent review/);
+  const ks = read("skills/verify/references/probe-kill-set.md");
+  const section = (title) => ks.split(/^## /m).find((s) => s.startsWith(title)) ?? "";
+  const bugs = (section("Planted bugs").match(/^\d+\. `[a-z-]+`/gm) ?? []).map((b) => b.replace(/^\d+\. `|`$/g, ""));
+  assert.deepEqual(bugs, ["reserialize", "event-trust", "write-after-failed-read", "early-clear", "unlocked-copy", "numeric-version", "quota-readonly"]);
+  for (const b of bugs) assert.ok(file.includes(b), `ticket-file's Probe example kills ${b}`);
+  assert.match(section("Planted bugs"), /throwaway patch that is never committed/);
+  assert.match(section("Planted bugs"), /print the seed and run number/);
+  assert.equal((section("Probe properties").match(/^\d+\. /gm) ?? []).length, 3);
+  assert.match(section("Probe properties"), /never from reading the storage layer's state or its decoder/);
+  assert.match(section("Probe properties"), /a big integer, `1e400`, `1\.50`, a boundary version, a duplicate key/);
+  assert.match(section("Probe properties"), /the writes on page open included, not only an instance after reload/);
+  assert.match(section("Edge cases"), /Single writer by design: run the default set anyway/);
+  assert.match(section("Edge cases"), /Result `allowed by S6`; never delete it/);
+  assert.match(section("Record"), /`Bug \| Result \| Seed \| Run` table/);
+  assert.match(section("Record"), /still needs its independent review or the owner's waiver/);
 });
