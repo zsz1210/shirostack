@@ -13,9 +13,9 @@ Turn one approved spec into tickets that an executor can start from one ticket p
 
 ## 1. Read the spec and check the gate
 
-Take the spec path from the user or the Specs pointer. Find fields by meaning, not by heading: goal, scope in and out, acceptance criteria with how each is verified, write paths, risk. Number the acceptance criteria A1, A2, … in order. If the spec has no numbers, number them in the index only; step 5 writes the index for every spec, even with one ticket. The only hard gate is acceptance criteria: if there are none, or a criterion has no verification method, stop, list what is missing and tell the user to run grill. Never guess a criterion. If the spec lacks goal, scope, write paths or risk, do not stop: use what it says and infer the rest per ticket in step 3.
+Take the spec path from the user or the Specs pointer. Find fields by meaning, not by heading: goal, scope in and out, acceptance criteria with how each is verified, write paths, risk. Number the acceptance criteria A1, A2, … in order. If the spec has no numbers, number them in the index only; step 5 writes the index for every spec, even with one ticket. The only hard gate is acceptance criteria: if there are none, a criterion has no verification method, or a criterion with a numeric target or a "can happen" claim has a missing or empty `Witness` (its column cell, or a `Witness: …` line for a list), stop, list what is missing and tell the user to run grill. `n/a` counts only for a criterion with neither. The gate checks only that the witness is there; whether it holds stays a judgment. Never guess a criterion or a witness. If the spec lacks goal, scope, write paths or risk, do not stop: use what it says and infer the rest per ticket in step 3.
 
-Done when the spec is read and its criteria numbered, or the missing criteria are listed and you have stopped.
+Done when the spec is read and its criteria numbered, or the missing criteria and witnesses are listed and you have stopped.
 
 ## 2. Decide whether to split
 
@@ -52,6 +52,6 @@ Done when the index and every ticket exist, the coverage table is complete, and 
 
 ## 6. Hand off
 
-Tell the user that the project's executors implement the tickets, and that a ticket is checked off in the index only under the Done rule in [references/ticket-index.md](references/ticket-index.md): a ready-for-ship verify record with no open must-fix in a ship note, or a signed `User decision:` line; a review row only with the Decision owner's `Manual check:` line. Point them to the close-out order in that file. Do not dispatch any ticket.
+Tell the user that the project's executors implement the tickets, and that a ticket is checked off in the index only under the Done rule in [references/ticket-index.md](references/ticket-index.md): a ready-for-ship verify record with no open must-fix in a ship note, or a signed `User decision:` line; a review row is an owner review item: only the Decision owner signs its `Manual check:` line, a delegate may write `Manual check (advisory):`, and an unticked review row does not hold the spec open. Point them to the close-out order in that file. Do not dispatch any ticket.
 
 Done when the reply lists the path of every file written and the frontier: the tickets that can start now.

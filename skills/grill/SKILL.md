@@ -42,8 +42,9 @@ Done when the frontier is empty and every decision came from the user.
 - When a term is vague, propose a precise one.
 - Stress-test every scope boundary with a concrete scenario.
 - When the user says how something works, check the code and report any contradiction.
+- Give every criterion with a numeric target or a "can happen" claim a witness in its own `Witness` column (add the column when the project's spec format lacks it; for criteria written as a list, a `Witness: …` line under the criterion): an instance run on the current code, or an argument checked against the code. A bound that shows only a necessary condition is not a witness. Write `n/a` for a criterion with neither. When a later answer tightens a settled criterion, re-check its witness before you restate it.
 
-Done when every term in the draft has one meaning, every scope boundary has a scenario the user answered, and every claim about how the system works has been checked.
+Done when every term in the draft has one meaning, every scope boundary has a scenario the user answered, every claim about how the system works has been checked, and every numeric or "can happen" criterion has a witness checked after the last answer that tightened it.
 
 ## 4. Close the interview
 
@@ -62,5 +63,4 @@ Done when the user has approved the draft and the spec exists at the project's s
 - When a term is resolved, add it to the project's glossary at once, not later. If no glossary file exists, create it where the project config or the user's first-round answer places it.
 - Offer an ADR only when the decision is hard to reverse, surprising without context, and the result of a real trade-off.
 - Amendment hand-back: when you amend an approved spec (such as the spec close-out in break-down's [spec-close-out.md](../break-down/references/spec-close-out.md)), add a note `Amendment <YYYY-MM-DD>` with `answers: <record> SQn` for each index row it answers; a row cited only for background gets no `answers:`. In the same change, set each answered row to `decided (spec amendment <date> Qn)`. List the ticket text the amendment makes stale (such as a Covers line) in that ticket's Record, but never edit acceptance text that was already verified.
-
 Done when every resolved term is in the project's glossary, every ADR offered meets all three conditions, and every row an amendment answers has an `answers:` line and is decided in the same change.
