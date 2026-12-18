@@ -148,3 +148,26 @@ test("round 2 A1–A6 amendments are in the skill text", () => {
   assert.match(read("skills/setup-project/references/docs-check.md"), /add the script to that tool's ignore list with a comment naming its source/);
   assert.match(read("skills/break-down/references/ticket-checks.md"), /gives the exact pattern and the file scope/);
 });
+
+test("round 3 C2: preflight checks the runner's session tool rules before dispatch", () => {
+  const pf = read("skills/verify/references/preflight.md");
+  assert.match(pf, /`refused \(session\): no allow rule for <command>` or `denied by <rule>`/);
+  assert.match(pf, /pass that runner's real rules: `--allowed-tools "<rules>"` and `--disallowed-tools "<rules>"` exactly as the runner gets them, or `--settings <file>`/);
+  assert.match(pf, /`Bash\(node:\*\)` allows `node probe\.mjs`, not what the probe runs/);
+  assert.match(pf, /Without rules the summary says `session allowlist not checked`, which is not a pass/);
+  assert.match(pf, /add `--human-present`: a missing rule prints `needs approval` and the dispatcher decides/);
+  assert.match(pf, /`--read-only` creates nothing and skips the session check/);
+  assert.match(pf, /every ticket's `Preflight check:` line too/);
+  assert.match(read("skills/feedback/SKILL.md"), /passing the runner's tool rules \(`--allowed-tools` and `--disallowed-tools`, or `--settings`\)/);
+  assert.match(read("skills/break-down/references/ticket-checks.md"), /^12\. Preflight checks: .*adds a line `Preflight check: <command>` to the ticket.*tries it with `--check`/m);
+});
+
+test("round 3 C1: one shared preflight-server row, --setup, <free>, npx --no-install, environment vs permission", () => {
+  const block = read("skills/setup-project/references/managed-block.md");
+  assert.match(block, /^\| preflight-server \| --setup "ln -s <repo>\/node_modules node_modules" --server "npx --no-install vite --host 127\.0\.0\.1 --port <free> --strictPort" \| .*before dispatch, in verify step 1 and in feedback\. \|$/m);
+  const pf = read("skills/verify/references/preflight.md");
+  assert.match(pf, /`--setup` runs in the throwaway worktree before `--server` and each `--check`, which run there too; `<free>` in the server becomes a free loopback port; every `npx` runs as `npx --no-install`/);
+  assert.match(pf, /`refused \(permission\): <text>` \(EACCES, EPERM, sandbox\); `refused \(environment\): <text>` \(it started and failed: a missing module, a taken port\)/);
+  assert.match(pf, /`refused \(environment\)` is fixed in the setup or the `preflight-server` row, not by granting permissions/);
+  assert.match(read("skills/feedback/SKILL.md"), /with the AGENTS\.md `preflight-server` row as `--setup` and `--server`/);
+});
