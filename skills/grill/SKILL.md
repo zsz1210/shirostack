@@ -15,9 +15,9 @@ Read where the project's AGENTS.md, CLAUDE.md or docs say specs and the glossary
 Each decision branches into the decisions that depend on it. The frontier is every open decision whose prerequisites are settled. Start with these decisions and add the branches the work needs:
 
 1. Should this be done at all, and what happens if it is not? A "no" ends the interview with no spec.
-2. Goal (目標): what outcome, and whose problem it solves.
-3. Scope (範圍): what is in, and what is out.
-4. Acceptance criteria (驗收條件): each criterion as an outcome, and how it is verified. Process rules (review rounds, who signs) are never criteria.
+2. Goal: what outcome, and whose problem it solves.
+3. Scope: what is in, and what is out.
+4. Acceptance criteria: each criterion as an outcome, and how it is verified. Process rules (review rounds, who signs) are never criteria.
 5. What will change: the write paths.
 6. Risk: how hard it is to undo (one-way or two-way), what else it can break, and the stakes: what does the user lose if this fails?
 
