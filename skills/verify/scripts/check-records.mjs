@@ -906,10 +906,19 @@ function main() {
   const isSpec = fs.type(`${root}/index.md`) === "file";
   const entries = isSpec ? [] : fs.list(root);
   const folders = isSpec ? [root] : entries.filter((e) => e.dir && fs.type(`${root}/${e.name}/index.md`) === "file").map((e) => `${root}/${e.name}`);
+  // --head is resolved before the light-only pass below (makeFs already resolved --rev), so an unknown revision always fails.
+  let range = null;
+  if (o.head) {
+    const git = (args) => execFileSync("git", ["-C", o.repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26 });
+    let head;
+    try { head = git(["rev-parse", "--verify", "--quiet", `${o.head}^{commit}`]).trim(); } catch { throw new UsageError(`--head revision ${o.head} not found in ${o.repo}`); }
+    range = { git, head, label: `${o.head} (${head.slice(0, 12)})` };
+  }
   if (!folders.length) {
     // The lightweight path keeps one record per change directly in the Task records folder (verify's lightweight.md),
-    // so light records alone pass; a subfolder with ticket or record files but no index.md is a lost index.
-    const lost = entries.filter((e) => e.dir && fs.list(`${root}/${e.name}`).some((x) => !x.dir && /^\d{2}R?-.+\.md$/.test(x.name))).map((e) => `${root}/${e.name}`);
+    // so light records alone pass; a folder with ticket or record files but no index.md, this one or a subfolder, is a lost index.
+    const tracked = (dir) => fs.list(dir).some((x) => !x.dir && /^\d{2}R?-.+\.md$/.test(x.name));
+    const lost = [root, ...entries.filter((e) => e.dir).map((e) => `${root}/${e.name}`)].filter(tracked);
     const lights = entries.filter((e) => !e.dir && /^\d{8}-light-.+\.md$/.test(e.name)).length;
     for (const l of lost) console.log(`error: ${l}: has ticket or record files but no index.md; restore its index, or move the files out of the Task records folder`);
     if (lost.length) { console.log(`\ncheck-records: ${lost.length} problem(s) in 0 spec folder(s) checked, under ${root}${fs.label ? ` at ${fs.label}` : ""}. FAIL`); return 1; }
@@ -918,13 +927,6 @@ function main() {
     return 0;
   }
   const ids = identities(agents);
-  let range = null;
-  if (o.head) {
-    const git = (args) => execFileSync("git", ["-C", o.repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26 });
-    let head;
-    try { head = git(["rev-parse", "--verify", "--quiet", `${o.head}^{commit}`]).trim(); } catch { throw new UsageError(`--head revision ${o.head} not found in ${o.repo}`); }
-    range = { git, head, label: `${o.head} (${head.slice(0, 12)})` };
-  }
   // Folders in the current record format are checked, frozen or not (Frozen takes effect once a later check reads a
   // newer format). An older folder is not checked: frozen, it is reported once its closure holds; otherwise it fails.
   const current = [];

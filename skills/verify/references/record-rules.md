@@ -37,3 +37,4 @@ Read this in step 6 with [record-format.md](record-format.md).
 
 - Put summaries in Evidence, not full logs. When the full output matters, save it in a scratch folder and give its path.
 - After writing the record, run [check-records.mjs](../scripts/check-records.mjs) with node on the project root with `--records <spec folder>`. It reads only. Fix every error it reports in your own record; report the rest (index rows, ticks) in the hand-back.
+- `check-records.mjs` is a structural sanity check against accidental omissions (a missing record, field, row or decision line), not an adversarial security boundary: records edited on purpose to satisfy it will pass, so the Decision owner still reads what they sign.
