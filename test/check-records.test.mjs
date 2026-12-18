@@ -44,7 +44,7 @@ const redCases = [
   ["red-spec-question-not-in-index", 1, /index\.md:13: Open spec questions has no row for 01-verify-abc1234-verification\.md SQ1/],
   ["red-sq-duplicate-id", 1, /Spec questions id SQ1 is used twice/],
   ["red-sq-empty-text", 1, /row 01-verify-abc1234-verification\.md SQ1 has an empty Text cell/],
-  ["red-sq-decided-no-where", 1, /status "decided" must be open, sent to grill or decided \(<where>\)/],
+  ["red-sq-decided-no-where", 1, /status "decided" must be open, sent to grill, sent to grill \(owner: <why>\) or decided \(<where>\)/],
   // C2 stored state and independent review (must-fix 3)
   ["red-stored-rows-missing", 3, /Stored state has no row named exactly "failed read then write"/],
   ["red-stored-path-fail", 2, /Overall says ready for ship, but stored-state path "second writer" is fail/],

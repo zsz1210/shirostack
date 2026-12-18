@@ -61,5 +61,6 @@ Done when the user has approved the draft and the spec exists at the project's s
 
 - When a term is resolved, add it to the project's glossary at once, not later. If no glossary file exists, create it where the project config or the user's first-round answer places it.
 - Offer an ADR only when the decision is hard to reverse, surprising without context, and the result of a real trade-off.
+- Amendment hand-back: when you amend an approved spec (such as the spec close-out in break-down's [spec-close-out.md](../break-down/references/spec-close-out.md)), add a note `Amendment <YYYY-MM-DD>` with `answers: <record> SQn` for each index row it answers; a row cited only for background gets no `answers:`. In the same change, set each answered row to `decided (spec amendment <date> Qn)`. List the ticket text the amendment makes stale (such as a Covers line) in that ticket's Record, but never edit acceptance text that was already verified.
 
-Done when every resolved term is in the project's glossary, and every ADR offered meets all three conditions.
+Done when every resolved term is in the project's glossary, every ADR offered meets all three conditions, and every row an amendment answers has an `answers:` line and is decided in the same change.
