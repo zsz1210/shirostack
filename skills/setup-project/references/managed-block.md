@@ -30,7 +30,7 @@ docs/quality-baseline.md
 
 ### Decisions
 Decision owner: <the user's name>
-Decision delegate: <name>: <what they may decide for the user>
+Decision delegate: <name>: <answer-sq, accept-candidate> until <YYYY-MM-DD>
 
 ### Conventions
 <location of the project's existing coding conventions, or "none">

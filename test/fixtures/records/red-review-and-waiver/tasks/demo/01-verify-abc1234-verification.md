@@ -18,7 +18,7 @@ Mode: verification · Run: 2026-12-17 01:00 · Axes: both · Worktree clean at s
 
 ## Scope
 none; door/blast radius: proved
-Independent review: 2026-12-17 · Reviewer: gpt-5 (openai) · Implementer: claude · Verifier: claude · Must-fix: two tabs lose a clear · Report: reviews/01.txt
+Independent review: 2026-12-17 · Reviewer: gpt-5 (openai) · Implementer: claude · Verifier: claude · Candidate: abc1234 · Must-fix: two tabs lose a clear · Report: reviews/01.txt
 Independent review waived: 2026-12-17 alice: ship anyway
 
 ## Standards axis: pass

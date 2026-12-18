@@ -5,4 +5,4 @@ tasks/: one subfolder per spec
 
 ### Decisions
 Decision owner: alice
-Decision delegate: coordinator: close inconclusive checks with its own recorded runs
+Decision delegate: coordinator: answer-sq, accept-candidate until 2026-12-31

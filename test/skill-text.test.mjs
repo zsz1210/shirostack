@@ -38,7 +38,7 @@ test("ship note: Tickets field on the Head line, and 'verified' requires Overall
 test("ship: Tickets field is required, and merge-risk orders reruns numerically", () => {
   assert.match(read("skills/ship/references/note-format.md"), /`Tickets:` field is required/);
   assert.match(read("skills/ship/references/merge-risk.md"), /highest `-N` rerun number \(numeric: `-10` after `-9`\)/);
-  assert.match(read("skills/break-down/references/ticket-index.md"), /A delegate's scope is recorded for people; the check does not read it\./);
+  assert.match(read("skills/verify/references/record-rules.md"), /`Decision delegate: <name>: <answer-sq, accept-candidate> until <YYYY-MM-DD>`/);
 });
 
 test("identity lines are documented where they are written and read", () => {
@@ -142,8 +142,8 @@ test("round 3 O5: ship notes copy the index's status words", () => {
 test("round 2 A1–A6 amendments are in the skill text", () => {
   assert.match(read("skills/verify/references/record-format.md"), /^- SQ1: .* · Recommended: <answer and why> \| none$/m);
   assert.match(read("skills/verify/references/record-rules.md"), /"as expected"/);
-  assert.match(read("skills/break-down/references/ticket-index.md"), /^Record format: 2$/m);
-  assert.match(read("skills/break-down/references/ticket-index.md"), /written by the delegate itself in a fresh session, never by the session that implemented the candidate/);
+  assert.match(read("skills/break-down/references/ticket-index.md"), /^Record format: 3$/m);
+  assert.match(read("skills/verify/references/record-rules.md"), /in a fresh session, never the one that implemented the candidate/);
   assert.match(read("skills/feedback/references/record-format.md"), /as `Fixed: <commit>; unconfirmed`; the next run reads that as fixed/);
   assert.match(read("skills/setup-project/references/docs-check.md"), /add the script to that tool's ignore list with a comment naming its source/);
   assert.match(read("skills/break-down/references/ticket-checks.md"), /gives the exact pattern and the file scope/);

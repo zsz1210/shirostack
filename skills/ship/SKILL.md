@@ -46,6 +46,6 @@ Done when the draft file exists, has every field of the format, names every tick
 
 ## 6. Hand back
 
-Reply with the draft path, the door, any mismatch with the planned door, and every ticket whose verify record is stale, missing, partial or a self-check. Tell the user that pasting the draft into the PR and merging are their decisions, and that a ticket whose note lists an open must-fix, or whose record is not ready for ship, may be ticked done only with a `User decision:` line per break-down's [ticket-index.md](../break-down/references/ticket-index.md).
+Reply with the draft path, the door, any mismatch with the planned door, and every ticket whose verify record is stale, missing, partial or a self-check. Tell the user that pasting the draft into the PR and merging are their decisions, and that a ticket whose note lists an open must-fix, or whose record is not ready for ship, may be ticked done only with a decision of the kind it needs for that candidate (the Decision owner's `accept-limitation <sha>` for a must-fix), per verify's [record-rules.md](../verify/references/record-rules.md) (Decisions).
 
 Done when the reply has the draft path and the door, and the PR description, PR state, branches and working tree are unchanged.

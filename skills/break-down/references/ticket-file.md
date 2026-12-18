@@ -28,7 +28,7 @@ Status: ready
 Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong>
 
 ## Record
-<empty at first; later `- User decision: <YYYY-MM-DD> <who>: <what>` lines go here>
+<empty at first; later `- User decision: <YYYY-MM-DD> <who>: <kind>[ <candidate sha>]: <what>` lines go here>
 ```
 
 - An acceptance check is a command or steps whose result someone else can observe. Never write a vague check such as "confirm it works".

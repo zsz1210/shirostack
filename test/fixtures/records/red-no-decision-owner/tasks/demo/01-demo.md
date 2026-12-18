@@ -7,4 +7,4 @@ Status: ready
 Door: two-way · Blast radius: demo.
 
 ## Record
-- User decision: 2026-12-17 alice: accept as known limitation.
+- User decision: 2026-12-17 alice: accept-candidate abc1234: accept the inconclusive run.

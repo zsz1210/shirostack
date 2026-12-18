@@ -25,6 +25,13 @@ function project(edit) {
 const run = (args) => { const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" }); return { code: r.status, out: r.stdout + r.stderr }; };
 const errors = (out) => out.split("\n").filter((l) => l.startsWith("error:"));
 const sub = (d, f, a, b) => { const p = join(d, f); const t = readFileSync(p, "utf8"); assert.ok(t.includes(a), `${f} lacks ${a}`); writeFileSync(p, t.replace(a, b)); };
+// Points ticket t's record (header and review line) and its decision at a real commit.
+const setCand = (d, t, sha) => {
+  const f = `${t}-verify-abc1234-verification.md`;
+  sub(d, f, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${sha}`);
+  if (readFileSync(join(d, f), "utf8").includes("Candidate: abc1234 ·")) sub(d, f, "Candidate: abc1234 ·", `Candidate: ${sha.slice(0, 7)} ·`);
+  if (t === "03" || t === "04") sub(d, `${t}-demo.md`, "accept-candidate abc1234", `accept-candidate ${sha.slice(0, 7)}`);
+};
 const addRow = (d, row) => sub(d, "index.md", "| 04 | [Demo 04](04-demo.md) | none | two-way (inferred) | [x] |", `| 04 | [Demo 04](04-demo.md) | none | two-way (inferred) | [x] |\n${row}`);
 const review = (d, { done = true, record = "- Manual check: 2026-12-17 alice: the AC1 screenshot shows the outline." } = {}) => {
   addRow(d, `| 01R | [AC1 screenshot review](01R-screenshot-review.md) | 01 | two-way | ${done ? "[x]" : "[ ]"} |`);
@@ -105,8 +112,8 @@ test("C3 --head: green after record-only commits, red after a code commit, older
   git("commit", "-qam", "ticket 02 code");
   const cand = git("rev-parse", "HEAD");
   cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
-  for (const t of ["01", "02", "03", "04"]) sub(join(dir, "tasks/demo"), `${t}-verify-abc1234-verification.md`, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${t === "02" ? cand : older}`);
-  writeFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification-2.md"), readFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification.md"), "utf8").replace(cand, "f".repeat(40)).replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 00:30"));
+  for (const t of ["01", "02", "03", "04"]) setCand(join(dir, "tasks/demo"), t, t === "02" ? cand : older);
+  writeFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification-2.md"), readFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification.md"), "utf8").replace(cand, "f".repeat(40)).replace(`Candidate: ${cand.slice(0, 7)} ·`, "Candidate: fffffff ·").replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 00:30"));
   git("add", "."); git("commit", "-qm", "record commit");
   const ok = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(ok.code, 0, ok.out);
@@ -163,19 +170,19 @@ test("A1: a spec OQn row must cite the ticket that answers it", () => {
 });
 
 // A2: Record format header
-const dropFormat = (d) => sub(d, "index.md", "\nRecord format: 2\n", "\n");
+const dropFormat = (d) => sub(d, "index.md", "\nRecord format: 3\n", "\n");
 test("A2: a folder without Record format is legacy, not checked, and does not fail", () => {
   const r = run([project((d) => { dropFormat(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | bogus |"); }), "--records", "tasks/demo"]);
   assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /^legacy, not checked: tasks\/demo \(no `Record format:` line; this check reads Record format 2\)$/m);
+  assert.match(r.out, /^legacy, not checked: tasks\/demo \(no `Record format:` line; this check reads Record format 3\)$/m);
   assert.match(r.out, /0 spec folder\(s\) checked, 1 legacy not checked/);
 });
 test("A2: an older Record format is legacy; an unknown one or two lines fail", () => {
-  assert.match(run([project((d) => sub(d, "index.md", "Record format: 2", "Record format: 1")), "--records", "tasks/demo"]).out, /legacy, not checked: tasks\/demo \(Record format: 1;/);
-  const newer = run([project((d) => sub(d, "index.md", "Record format: 2", "Record format: 3")), "--records", "tasks/demo"]);
+  assert.match(run([project((d) => sub(d, "index.md", "Record format: 3", "Record format: 2")), "--records", "tasks/demo"]).out, /legacy, not checked: tasks\/demo \(Record format: 2;/);
+  const newer = run([project((d) => sub(d, "index.md", "Record format: 3", "Record format: 4")), "--records", "tasks/demo"]);
   assert.equal(newer.code, 1, newer.out);
-  assert.match(newer.out, /Record format "3" is not one this check knows/);
-  const two = run([project((d) => appendFileSync(join(d, "index.md"), "Record format: 2\n")), "--records", "tasks/demo"]);
+  assert.match(newer.out, /Record format "4" is not one this check knows/);
+  const two = run([project((d) => appendFileSync(join(d, "index.md"), "Record format: 3\n")), "--records", "tasks/demo"]);
   assert.equal(two.code, 1, two.out);
   assert.match(two.out, /has 2 `Record format:` lines; keep exactly one/);
 });
@@ -240,8 +247,8 @@ test("C3 --head: a later rerun outside head's history does not hide the candidat
   git("checkout", "-q", "main");
   cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
   const d = join(dir, "tasks/demo");
-  for (const t of ["01", "02", "03", "04"]) sub(d, `${t}-verify-abc1234-verification.md`, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${cand}`);
-  writeFileSync(join(d, "02-verify-abc1234-verification-2.md"), readFileSync(join(d, "02-verify-abc1234-verification.md"), "utf8").replace(cand, off).replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 02:00"));
+  for (const t of ["01", "02", "03", "04"]) setCand(d, t, cand);
+  writeFileSync(join(d, "02-verify-abc1234-verification-2.md"), readFileSync(join(d, "02-verify-abc1234-verification.md"), "utf8").replace(cand, off).replace(`Candidate: ${cand.slice(0, 7)} ·`, `Candidate: ${off.slice(0, 7)} ·`).replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 02:00"));
   git("add", "."); git("commit", "-qm", "records");
   const ok = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(ok.code, 0, ok.out);
@@ -302,7 +309,7 @@ test("C3 --head red: a malformed Candidate header is reported even beside a usab
   spawnSync("git", ["-C", dir, "init", "-q"]);
   spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "x"]);
   const head = spawnSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
-  for (const t of ["01", "02", "03", "04"]) sub(join(dir, "tasks/demo"), `${t}-verify-abc1234-verification.md`, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${head}`);
+  for (const t of ["01", "02", "03", "04"]) setCand(join(dir, "tasks/demo"), t, head);
   const r = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(r.code, 1, r.out);
   assert.equal(errors(r.out).length, 1, r.out);

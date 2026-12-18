@@ -18,7 +18,7 @@ Mode: verification · Run: 2026-12-17 01:00 · Axes: both · Worktree clean at s
 
 ## Scope
 none; door/blast radius: proved
-Independent review: 2026-12-17 · Reviewer: gpt-5 (openai) · Implementer: claude · Verifier: claude · Must-fix: a failed read lets a write overwrite the save · Report: reviews/01.txt
+Independent review: 2026-12-17 · Reviewer: gpt-5 (openai) · Implementer: claude · Verifier: claude · Candidate: abc1234 · Must-fix: a failed read lets a write overwrite the save · Report: reviews/01.txt
 
 ## Standards axis: pass
 | Baseline check | Baseline status | Candidate | Verdict |

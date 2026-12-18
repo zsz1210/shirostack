@@ -22,4 +22,4 @@ none
 | --- | --- | --- | --- | --- |
 | 01 | [Demo 01](01-demo.md) | none | two-way | [x] |
 
-Record format: 2
+Record format: 3

@@ -5,13 +5,14 @@
 //      and every item has exactly one row in the index's "Open spec questions" table.
 //   C2 every verify record has a `## Stored state:` section; unless it is "none", one row per
 //      required path with a check and a result. A one-way-door ticket that changes stored data is
-//      ready for ship only with a complete `Independent review:` line (another model family, no
-//      must-fix) or an `Independent review waived:` line signed by the Decision owner, never both.
+//      ready for ship only with a complete `Independent review:` line (another model family, the
+//      record's own candidate, no must-fix) or an `Independent review waived:` line signed by the
+//      Decision owner, never both.
 //   C2m a named manual check is its own review row (NNR): no other ticket's acceptance names a
 //      `Manual check:` line; every `Manual check:` line in a ticked review row's `## Record` is the Decision
-//      owner's; a ticked review row with none needs a delegate's `Manual check (advisory): <date> <who>: <notes>`
-//      (advisory: the owner has not confirmed it) and otherwise fails. An unticked review row never fails;
-//      Frontier "none" while any row is unticked is an error.
+//      owner's; a ticked two-way review row with none needs a delegate's `Manual check (advisory): <date> <who>:
+//      <notes>` (advisory: the owner has not confirmed it), a one-way one the owner's line. An unticked review
+//      row never fails; Frontier "none" while any row is unticked is an error.
 //   C3 a ship note never calls a spec question missing from the index when index.md lists it; with
 //      --head, the commits after each newest verified candidate change only files in the spec folder
 //      (or a `<YYYYMMDD>-feedback[-N].md` record beside it).
@@ -24,33 +25,39 @@
 //      exists; (a) with every implementing row ticked, sent to grill rows left are reported as advisory.
 // Three levels: a hard block or a contradiction is an error (exit 1); an advisory line (`advisory:`) reports
 // unfinished, reversible work and never changes the exit code.
-//   Spec folders whose index.md has no `Record format: 2` line are legacy and are reported, not checked.
-//   C6 a ticked Done box needs the latest verify record (by Run time, then rerun number) with
-//      Overall exactly "ready for ship" and no ship note for the ticket listing an open must-fix,
-//      or a `User decision:` line, in the `## Record` section of the row's own ticket file, signed
-//      by the Decision owner or a listed delegate (AGENTS.md).
+//   Spec folders whose index.md has no `Record format: 3` line are legacy, and folders with a `Frozen:` line
+//   are closed: both are reported, not checked.
+//   C6 Done (references/record-rules.md, Decisions): a ticked implementing row needs its applicable verify record (the
+//      newest candidate, with --head the newest in head's history; then that candidate's latest record)
+//      ready for ship, or `User decision:` lines in its ticket's `## Record` whose kind covers what the record
+//      lacks for that same candidate: accept-candidate <sha> (inconclusive), accept-limitation <sha> (a fail
+//      or must-fix; owner only), waive-review <sha> (no independent review; owner only). answer-sq answers a
+//      spec question and covers nothing. A ship note about the candidate with an open must-fix needs
+//      accept-limitation. A delegate signs only kinds its AGENTS.md line grants, until its date.
 // Lines inside code fences never count; CRLF reads as LF; each documented section appears once.
 // Dependency-free: node:* built-ins only. With --rev it reads one commit through git and writes nothing.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 
-const RECORD_FORMAT = "2";
+const RECORD_FORMAT = "3";
 const HELP = `Usage: node check-records.mjs [repo] [--rev <git revision>] [--records <folder>] [--head <git revision>]
 
 repo       project root (default: current directory)
 --rev      read every file at this git revision (resolved once to a commit; nothing is written)
 --records  a spec's task-record folder (holds index.md), or the Task records folder
            holding one such folder per spec. Default: the AGENTS.md Task records pointer.
---head     the commit about to be shipped or ticked: every commit after the newest verified
-           candidate in its history must change only files in the spec folder, or a
-           feedback record beside it (needs git)
+--head     the commit about to be shipped or ticked: each ticket's newest verified candidate in its
+           history is the one the Done rule reads, and every commit after it must change only files
+           in the spec folder, or a feedback record beside it (needs git)
 
 A spec folder is checked only when its index.md has the line \`Record format: ${RECORD_FORMAT}\`; a folder
-without it is reported as "legacy, not checked".
+without it is reported as "legacy, not checked", and one with \`Frozen: <YYYY-MM-DD>\` as "frozen, not checked".
 
 AGENTS.md names the user with \`Decision owner: <name>\` and each delegate with
-\`Decision delegate: <name>: <scope>\`; names are matched exactly.
+\`Decision delegate: <name>: <kinds> until <YYYY-MM-DD>\` (kinds: answer-sq, accept-candidate); names
+are matched exactly. A ticket's \`User decision: <YYYY-MM-DD> <who>: <kind>[ <candidate sha>]: <what>\`
+lines have one kind each: answer-sq, accept-candidate <sha>, accept-limitation <sha>, waive-review <sha>.
 Lines starting \`advisory:\` report unfinished but reversible work (spec close-out due, a review row
 the Decision owner has not confirmed, pending Owner review items); they never change the exit code.
 Exit codes: 0 pass, 1 check failed, 2 usage or read error.`;
@@ -58,6 +65,12 @@ Exit codes: 0 pass, 1 check failed, 2 usage or read error.`;
 const PATHS = ["prior state survives", "fail then retry", "failed read then write", "second writer"];
 const OVERALL = ["ready for ship", "back to the executor", "the user decides", "partial", "self-check passed", "independent review outstanding"];
 const RESULT = /^(pass|fail|inconclusive|not run)\b/;
+// Decision kinds, and the kind that covers each Overall a record can end with (null: only a new verify run).
+const KINDS = ["answer-sq", "accept-candidate", "accept-limitation", "waive-review"];
+const OWNER_ONLY = new Set(["accept-limitation", "waive-review"]);
+const OVERALL_COVER = { "the user decides": "accept-candidate", "back to the executor": "accept-limitation", "independent review outstanding": "waive-review" };
+const DECISION = /^\s*(?:[-*]\s+)?User decision:/;
+const short = (sha) => (sha ?? "").slice(0, 7);
 
 class UsageError extends Error {}
 function parseArgs(argv) {
@@ -324,6 +337,7 @@ function candidateOf(text) {
   return all.length === 1 && /^[0-9a-f]{40}$/.test(all[0]) ? all[0] : null;
 }
 
+// AGENTS.md identities. A delegate's scope is `<kinds> until <YYYY-MM-DD>`; any other scope grants no kind.
 function identities(agents) {
   const owners = [];
   const delegates = new Map();
@@ -331,7 +345,11 @@ function identities(agents) {
     const o = l.match(/^\s*(?:[-*]\s+)?Decision owner:\s*(.+?)\s*$/);
     if (o) owners.push(o[1]);
     const d = l.match(/^\s*(?:[-*]\s+)?Decision delegate:\s*(.+?):\s+(\S.*?)\s*$/);
-    if (d) delegates.set(d[1], d[2]);
+    if (!d) continue;
+    const g = d[2].match(/^([a-z-]+(?:\s*,\s*[a-z-]+)*)\s+until\s+(\d{4}-\d{2}-\d{2})\b/);
+    const kinds = g ? g[1].split(/\s*,\s*/) : [];
+    const ok = g && validTime(`${g[2]} 00:00`) && kinds.every((k) => KINDS.includes(k));
+    delegates.set(d[1], ok ? { kinds: new Set(kinds), until: g[2] } : { kinds: null });
   }
   return { owners, delegates };
 }
@@ -354,6 +372,32 @@ function signerProblem(who, ids, kind) {
   if (who === owner) return null;
   if (ids.delegates.has(who)) return `"${who}" is a delegate and must sign as \`${who} (delegated by ${owner}, AGENTS.md)\``;
   return `"${who}" is neither the Decision owner nor a listed delegate in AGENTS.md`;
+}
+
+// One `User decision: <YYYY-MM-DD> <who>: <kind>[ <candidate sha>]: <what>` line of a ticket whose door is `door`:
+// { kind, sha } when it is well formed and `who` may sign that kind on that date, else the reason (a string).
+function decisionOf(line, ids, door) {
+  const m = line.replace(DECISION, "").trim().match(/^(\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/);
+  if (!m) return "its User decision line is not `User decision: <YYYY-MM-DD> <who>: <kind>: <what>`";
+  const signer = signerProblem(m[2], ids, "decision");
+  if (signer) return signer;
+  const k = m[3].match(/^([a-z-]+)(?:\s+([0-9a-f]{7,40}))?\s*:\s*\S/);
+  if (!k || !KINDS.includes(k[1])) {
+    return `its User decision line "${m[3].slice(0, 50)}" names no decision kind; write \`<who>: answer-sq | accept-candidate <sha> | accept-limitation <sha> | waive-review <sha>: <what>\``;
+  }
+  const [, kind, sha] = k;
+  if (kind !== "answer-sq" && !sha) return `its ${kind} decision names no candidate sha; write \`${kind} <sha>: <what>\` for the candidate it accepts`;
+  if (!validTime(`${m[1]} 00:00`)) return `its User decision line has the impossible date ${m[1]}`;
+  const delegate = (m[2].match(/^(.+?) \(delegated by /) || [])[1];
+  if (delegate) {
+    const d = ids.delegates.get(delegate);
+    if (OWNER_ONLY.has(kind)) return `"${delegate}" signs ${kind}; only the Decision owner signs ${kind}, never a delegate`;
+    if (!d.kinds) return `"${delegate}"'s \`Decision delegate:\` line grants no decision kind; write \`Decision delegate: ${delegate}: <answer-sq, accept-candidate> until <YYYY-MM-DD>\``;
+    if (!d.kinds.has(kind)) return `"${delegate}" signs ${kind}, but AGENTS.md grants it only ${[...d.kinds].join(", ")}`;
+    if (m[1] > d.until) return `"${delegate}" signs a decision dated ${m[1]}, after its delegation ended (until ${d.until})`;
+    if (kind === "accept-candidate" && door === "one-way") return `"${delegate}" accepts a one-way-door candidate; only the Decision owner accepts one`;
+  }
+  return { kind, sha: sha ?? null };
 }
 
 function checkFolder(fs, folder, ids, range) {
@@ -485,12 +529,14 @@ function checkFolder(fs, folder, ids, range) {
       }
     }
 
-    // C2: stored-state rows
-    const reasons = [];
+    // C2: stored-state rows. Each reason a record is not ready for ship names the decision kind that may cover it
+    // for this candidate (null: none does; only a new verify run).
+    const needs = [];
+    const need = (why, cover = null) => needs.push({ why, cover });
     const st = section(text, "Stored state");
     // "none" holds only with no table rows or list items under it; otherwise the section contradicts itself and is read as stored.
     const noneContent = Boolean(st && /^none$/i.test(st.value) && st.body.some((l) => isRow(l) || /^\s*[-*]\s+\S/.test(l)));
-    if (noneContent) { at(name, st.line, "Stored state says none but has a table or probes under it; name what is stored, or remove the content"); reasons.push("stored state says none but lists stored-state checks"); }
+    if (noneContent) { at(name, st.line, "Stored state says none but has a table or probes under it; name what is stored, or remove the content"); need("stored state says none but lists stored-state checks"); }
     const stored = !st || !/^none$/i.test(st.value) || noneContent;
     if (!st) at(name, 0, "no `## Stored state:` section; write `## Stored state: none`, or what is stored with a row per required path");
     else if (stored) {
@@ -499,12 +545,12 @@ function checkFolder(fs, folder, ids, range) {
       else if (checkWidths(t, name, at)) {
         for (const p of PATHS) {
           const hits = t.rows.filter((r) => r.cells[0].toLowerCase() === p);
-          if (hits.length !== 1) { at(name, st.line, hits.length ? `Stored state has ${hits.length} rows for "${p}"; keep one` : `Stored state has no row named exactly "${p}"`); reasons.push(`stored-state path "${p}" not recorded`); continue; }
+          if (hits.length !== 1) { at(name, st.line, hits.length ? `Stored state has ${hits.length} rows for "${p}"; keep one` : `Stored state has no row named exactly "${p}"`); need(`stored-state path "${p}" not recorded`); continue; }
           const [, check, result] = hits[0].cells;
-          if (!check || !result) { at(name, hits[0].line, `Stored state row "${p}" needs a check and a result`); reasons.push(`stored-state path "${p}" incomplete`); continue; }
+          if (!check || !result) { at(name, hits[0].line, `Stored state row "${p}" needs a check and a result`); need(`stored-state path "${p}" incomplete`); continue; }
           const rm = result.match(RESULT);
           if (!rm) at(name, hits[0].line, `Stored state row "${p}": result "${result}" must start with pass, fail, inconclusive or not run`);
-          if (!rm || rm[1] !== "pass") reasons.push(`stored-state path "${p}" is ${rm ? rm[1] : "unrecorded"}`);
+          if (!rm || rm[1] !== "pass") need(`stored-state path "${p}" is ${rm ? rm[1] : "unrecorded"}`, !rm ? null : rm[1] === "fail" ? "accept-limitation" : "accept-candidate");
         }
       }
     }
@@ -515,40 +561,53 @@ function checkFolder(fs, folder, ids, range) {
     const waivers = scope.match(/^Independent review waived: .*$/gm) ?? [];
     let reviewOk = false;
     let waiverOk = false;
+    let reviewIssue = false;
+    const reviewNeed = (why, cover = "waive-review") => { need(why, cover); reviewIssue = true; };
     if (reviews.length > 1 || waivers.length > 1) at(name, 0, "more than one independent review or waiver line; keep one");
-    if (reviews.length && waivers.length) { at(name, 0, "has both an `Independent review:` and an `Independent review waived:` line; keep only the one that applies"); reasons.push("review and waiver conflict"); }
+    if (reviews.length && waivers.length) { at(name, 0, "has both an `Independent review:` and an `Independent review waived:` line; keep only the one that applies"); reviewNeed("review and waiver conflict", null); }
     if (reviews.length === 1) {
       const parts = reviews[0].replace(/^Independent review:\s*/, "").split(" · ");
       const pairs = parts.slice(1).map((x) => { const k = x.indexOf(":"); return k < 0 ? [x, ""] : [x.slice(0, k).trim().toLowerCase(), x.slice(k + 1).trim()]; });
       const f = Object.fromEntries(pairs);
       const dup = [...new Set(pairs.map(([k]) => k).filter((k, i, a) => a.indexOf(k) !== i))];
       const fam = (f.reviewer?.match(/^[^\s(][^(]*\(([^)]+)\)\s*$/) || [])[1]?.trim().toLowerCase();
-      const missing = ["reviewer", "implementer", "verifier", "must-fix", "report"].filter((k) => !f[k]);
+      const read = unquote(f.candidate ?? "");
+      const missing = ["reviewer", "implementer", "verifier", "candidate", "must-fix", "report"].filter((k) => !f[k] || (k === "candidate" && !/^[0-9a-f]{7,40}$/.test(read)));
       if (dup.length) {
         at(name, 0, `review line repeats field(s) ${dup.join(", ")}; write each field once`);
-        reasons.push("review line with repeated fields");
+        reviewNeed("review line with repeated fields");
       } else if (!/^\d{4}-\d{2}-\d{2}$/.test(parts[0]) || missing.length || !fam) {
-        at(name, 0, `review line is incomplete${missing.length ? ` (missing ${missing.join(", ")})` : ""}; write \`Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Must-fix: <none | list> · Report: <path>\``);
-        reasons.push("incomplete independent review line");
+        at(name, 0, `review line is incomplete${missing.length ? ` (missing ${missing.join(", ")})` : ""}; write \`Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Candidate: <sha the review read> · Must-fix: <none | list> · Report: <path>\``);
+        reviewNeed("incomplete independent review line");
       } else if (fam === f.implementer.toLowerCase() || fam === f.verifier.toLowerCase()) {
         at(name, 0, `the independent reviewer's family (${fam}) is the implementer's or the verifier's`);
-        reasons.push("reviewer not independent");
-      } else if (!/^none$/i.test(f["must-fix"])) reasons.push(`the independent review lists must-fix: ${f["must-fix"]}`);
+        reviewNeed("reviewer not independent");
+      } else if (v.candidate && !v.candidate.startsWith(read)) {
+        reviewNeed(`the independent review read ${read}, not this record's candidate ${short(v.candidate)}`);
+      } else if (!/^none$/i.test(f["must-fix"])) reviewNeed(`the independent review lists must-fix: ${f["must-fix"]}`, "accept-limitation");
       else reviewOk = true;
     }
     if (waivers.length === 1) {
       const w = waivers[0].match(/^Independent review waived: (\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/);
       const why = w ? signerProblem(w[2], ids, "waiver") : "the waiver line is not `Independent review waived: <YYYY-MM-DD> <user>: <reason>`";
-      if (why) { at(name, 0, why); reasons.push("invalid waiver"); } else waiverOk = true;
+      if (why) { at(name, 0, why); reviewNeed("invalid waiver"); } else waiverOk = true;
     }
 
     // Ready for ship
-    if (v.mode !== "verification") reasons.unshift(`Mode is ${v.mode ?? "missing"}`);
-    if (v.axes !== "both") reasons.unshift(`Axes is ${v.axes ?? "missing"}`);
-    if (v.spec !== "pass" || v.standards !== "pass") reasons.unshift(`spec axis ${v.spec ?? "missing"}, standards axis ${v.standards ?? "missing"}`);
-    if (stored && oneWay(v.num) && !reviewOk && !waiverOk && !reasons.some((r) => /review|waiver/.test(r))) reasons.push("one-way door that changes stored data, with no `Independent review:` or `Independent review waived:` line");
+    const worst = (a) => (a === "fail" ? "accept-limitation" : a === "inconclusive" ? "accept-candidate" : null);
+    if (v.spec !== "pass" || v.standards !== "pass") {
+      const covers = [worst(v.spec === "pass" ? "inconclusive" : v.spec), worst(v.standards === "pass" ? "inconclusive" : v.standards)];
+      needs.unshift({ why: `spec axis ${v.spec ?? "missing"}, standards axis ${v.standards ?? "missing"}`, cover: covers.includes(null) ? null : covers.includes("accept-limitation") ? "accept-limitation" : "accept-candidate" });
+    }
+    if (v.axes !== "both") needs.unshift({ why: `Axes is ${v.axes ?? "missing"}`, cover: null });
+    if (v.mode !== "verification") needs.unshift({ why: `Mode is ${v.mode ?? "missing"}`, cover: null });
+    if (stored && oneWay(v.num) && !reviewOk && !waiverOk && !reviewIssue) need("one-way door that changes stored data, with no `Independent review:` or `Independent review waived:` line", "waive-review");
+    const reasons = needs.map((x) => x.why);
     if (reasons.length && /^ready for ship\b/i.test(v.overall ?? "")) at(name, 0, `Overall says ready for ship, but ${reasons.join("; ")}`);
     v.notReady = reasons.length ? reasons.join("; ") : v.overall !== "ready for ship" ? `Overall is "${(v.overall ?? "missing").slice(0, 40)}"` : null;
+    // The Overall word itself also needs its cover; a partial run or a self-check needs a new verify run.
+    if (v.overall !== "ready for ship") needs.push({ why: `Overall is "${(v.overall ?? "missing").slice(0, 40)}"`, cover: OVERALL_COVER[v.overall] ?? null });
+    v.needs = needs;
   }
 
   // Ship notes (NN-ship-<sha>.md), associated only by their declared `Tickets: NN, NN` field
@@ -582,37 +641,100 @@ function checkFolder(fs, folder, ids, range) {
       for (let j = k + 1; j < lines.length && /^\s{2,}[-*]\s+\S/.test(lines[j]); j++) open = true;
     });
     const sqLine = lines.map((l, k) => ({ m: l.match(/^\s*[-*]\s*open spec questions:\s*(.*)$/i), line: k + 1 })).find((x) => x.m);
-    return { name: n, tickets, open, sqLine: sqLine ? { text: sqLine.m[1], line: sqLine.line } : null };
+    // The verify records its Head line cites (`Verify records: NN <record file>`) bind the note to their candidates.
+    const cited = heads.length === 1 ? [...heads[0].matchAll(/\b(\d{2})-verify-([0-9a-f]{7,40})-(?:verification|self-check)(?:-\d+)?\.md\b/g)].map((m) => ({ num: m[1], sha: m[2], name: m[0] })) : [];
+    return { name: n, tickets, open, cited, sqLine: sqLine ? { text: sqLine.m[1], line: sqLine.line } : null };
   });
 
-  // C6 ticked rows
+  // The applicable record of each implementing row, which both the Done rule (C6) and --head (C3) read:
+  // the ticket's newest candidate, then that candidate's latest Mode verification record (else its latest
+  // record). Without --head the newest candidate is the latest record's, and verifying an older candidate
+  // again after another one is stale; with --head it is the newest verified candidate in head's history.
+  const byRun = (a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix;
+  const latestOf = (recs, cand) => {
+    const same = recs.filter((v) => v.candidate === cand).sort(byRun);
+    return same.filter((v) => v.mode === "verification").at(-1) ?? same.at(-1);
+  };
+  const anc = range ? (a, b) => { try { range.git(["merge-base", "--is-ancestor", a, b]); return true; } catch { return false; } } : null;
+  const applicable = new Map();
+  for (const r of rows.filter((x) => !x.review)) {
+    const all = verify.filter((v) => v.num === r.num);
+    const foreign = all.filter((v) => v.ticket !== r.file);
+    const recs = all.filter((v) => v.ticket === r.file);
+    let pick;
+    if (foreign.length) pick = { problem: `verify record(s) ${foreign.map((v) => v.name).join(", ")} name ticket ${foreign[0].ticket ?? "(none)"} in their \`Ticket:\` field, not ${r.file}` };
+    else if (!recs.length) pick = { problem: "it has no verify record; no decision replaces one" };
+    else if (recs.some((v) => !v.run)) pick = { problem: `its verify records cannot be ordered (${recs.filter((v) => !v.run).map((v) => v.name).join(", ")} has no valid Run time)` };
+    else if (range) {
+      // A malformed Candidate header is always an error; a commit missing from this clone only when no record is usable.
+      const shas = [];
+      const unusable = [];
+      for (const rec of recs.filter((v) => v.mode === "verification")) {
+        if (!rec.candidate) { at(rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"); continue; }
+        let sha;
+        try { sha = range.git(["rev-parse", "--verify", "--quiet", `${rec.candidate}^{commit}`]).trim(); }
+        catch { unusable.push(`--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`); continue; }
+        if (anc(sha, range.head)) shas.push(sha);
+      }
+      // The newest candidate in head's history counts (a later run on an older commit does not replace it).
+      const top = shas.find((x) => !shas.some((y) => y !== x && anc(x, y)));
+      if (top) pick = { rec: latestOf(recs, top), candidate: top };
+      else {
+        for (const u of unusable) at("index.md", r.line, u);
+        pick = { problem: `none of its verification records is for a candidate in --head ${range.label}'s history`, quiet: unusable.length > 0 };
+      }
+    } else {
+      const sorted = recs.slice().sort(byRun);
+      const latest = sorted.at(-1);
+      const tie = sorted.filter((v) => v !== latest && v.run === latest.run && v.suffix === latest.suffix);
+      const first = sorted.findIndex((v) => v.candidate === latest.candidate);
+      const between = sorted.slice(first).find((v) => v.candidate !== latest.candidate);
+      if (tie.length) pick = { problem: `its latest verify record is ambiguous (${[latest, ...tie].map((v) => v.name).join(", ")} share Run time and rerun number)` };
+      else if (!latest.candidate) pick = { problem: `its latest verify record ${latest.name} has no \`Candidate: <full 40-character sha>\`, so no candidate can be bound` };
+      else if (between) pick = { problem: `its latest verify record ${latest.name} verifies candidate ${short(latest.candidate)} again after ${between.name} verified ${between.candidate ? `candidate ${short(between.candidate)}` : "another candidate"}; verify the newest candidate, or pass --head so the newest candidate in its history counts` };
+      else pick = { rec: latestOf(recs, latest.candidate), candidate: latest.candidate };
+    }
+    applicable.set(r.num, { ...pick, records: recs.length });
+  }
+
+  // C6 Done: a ticked implementing row needs its applicable record ready for ship, or decisions for that same
+  // candidate whose kinds cover what it lacks; a ship note about the candidate with an open must-fix needs the
+  // owner's accept-limitation. answer-sq never covers anything, and a decision never replaces the record.
   for (const r of rows.filter((x) => x.done && !x.review)) {
     const where = (msg) => at("index.md", r.line, `row ${r.num} is ticked, but ${msg}`);
     const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
     if (text === null) { where(r.file ? `its ticket file ${r.file} is missing` : "it has no link to its own ticket file, so no decision can count"); continue; }
     // Only User decision lines in this ticket's own `## Record` section count.
-    const dls = (section(text, "Record")?.body ?? []).filter((l) => /^\s*(?:[-*]\s+)?User decision:/.test(l));
-    const stray = text.split("\n").filter((l) => /^\s*(?:[-*]\s+)?User decision:/.test(l)).length - dls.length;
+    const dls = (section(text, "Record")?.body ?? []).filter((l) => DECISION.test(l));
+    const stray = text.split("\n").filter((l) => DECISION.test(l)).length - dls.length;
     if (stray > 0) at(r.file, 0, `has ${stray} \`User decision:\` line(s) outside its \`## Record\` section; they do not count`);
-    if (dls.length) {
-      for (const dl of dls) {
-        const m = dl.replace(/^\s*(?:[-*]\s+)?User decision:\s*/, "").match(/^(\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/);
-        const why = m ? signerProblem(m[2], ids, "decision") : "its User decision line is not `User decision: <YYYY-MM-DD> <who>: <what>`";
-        if (why) where(why);
-      }
-      continue;
+    const decisions = [];
+    let invalid = false;
+    for (const dl of dls) {
+      const d = decisionOf(dl, ids, r.door);
+      if (typeof d === "string") { where(d); invalid = true; } else decisions.push(d);
     }
-    const recs = verify.filter((v) => v.num === r.num);
-    const foreign = recs.filter((v) => v.ticket !== r.file);
-    if (foreign.length) { where(`verify record(s) ${foreign.map((v) => v.name).join(", ")} name ticket ${foreign[0].ticket ?? "(none)"} in their \`Ticket:\` field, not ${r.file}`); continue; }
-    if (!recs.length) { where("it has no verify record and the ticket has no `User decision:` line"); continue; }
-    if (recs.some((v) => !v.run)) { where(`its verify records cannot be ordered (${recs.filter((v) => !v.run).map((v) => v.name).join(", ")} has no valid Run time) and the ticket has no \`User decision:\` line`); continue; }
-    recs.sort((a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix);
-    const latest = recs.at(-1);
-    const tie = recs.filter((v) => v !== latest && v.run === latest.run && v.suffix === latest.suffix);
-    if (tie.length) { where(`its latest verify record is ambiguous (${[latest, ...tie].map((v) => v.name).join(", ")} share Run time and rerun number) and the ticket has no \`User decision:\` line`); continue; }
-    if (latest.notReady) where(`its latest verify record ${latest.name} is not ready for ship (${latest.notReady}) and the ticket has no \`User decision:\` line`);
-    for (const s of ships.filter((x) => x.open && x.tickets.includes(r.num))) where(`ship note ${s.name} lists an open must-fix and the ticket has no \`User decision:\` line`);
+    const pick = applicable.get(r.num);
+    if (pick.problem) { if (!pick.quiet) where(pick.problem); continue; }
+    if (invalid) continue; // fix the decision line first
+    const { rec, candidate } = pick;
+    // accept-limitation also covers what accept-candidate would; a decision for another sha covers nothing.
+    const covered = (kind) => decisions.some((d) => d.sha && candidate.startsWith(d.sha) && (d.kind === kind || (kind === "accept-candidate" && d.kind === "accept-limitation")));
+    const open = rec.needs.filter((x) => !x.cover || !covered(x.cover));
+    if (open.length) {
+      const kinds = [...new Set(open.map((x) => x.cover))];
+      const hint = kinds.includes(null) ? "no decision covers that; rerun verify"
+        : `it needs ${kinds.map((k) => `\`${k} ${short(candidate)}\``).join(" and ")} from ${kinds.some((k) => OWNER_ONLY.has(k)) ? "the Decision owner" : "the Decision owner or a delegate granted it"}`;
+      where(`its latest verify record ${rec.name} is not ready for ship (${rec.notReady}); ${hint}`);
+    }
+    // A ship note counts against the candidate unless every record it cites for this ticket is another candidate's.
+    const about = (s) => {
+      const cites = s.cited.filter((c) => c.num === r.num);
+      return !cites.length || cites.some((c) => { const v = verify.find((x) => x.name === c.name); return v?.candidate ? v.candidate === candidate : candidate.startsWith(c.sha); });
+    };
+    for (const s of ships.filter((x) => x.open && x.tickets.includes(r.num) && about(x))) {
+      if (!covered("accept-limitation")) where(`ship note ${s.name} lists an open must-fix; only the Decision owner's \`accept-limitation ${short(candidate)}\` decision accepts it`);
+    }
   }
 
   // C2m: named manual checks are review rows
@@ -647,6 +769,7 @@ function checkFolder(fs, folder, ids, range) {
       const stranger = notes.find((m) => m[2] !== ownerName && !ids.delegates.has(m[2]) && signerProblem(m[2], ids, "decision"));
       if (noteDate) where(`its \`Manual check (advisory):\` line has the impossible date ${noteDate[1]}`);
       else if (stranger) where(`a \`Manual check (advisory):\` line is written by "${stranger[2]}", who is neither the Decision owner nor a listed delegate in AGENTS.md`);
+      else if (r.door === "one-way") where(`it is a one-way door, so only the Decision owner's \`Manual check:\` line closes it; a \`Manual check (advisory):\` line does not`);
       else advise("index.md", r.line, `review row ${r.num} is ticked with only ${[...new Set(notes.map((m) => m[2]))].map((w) => `"${w}"`).join(", ")}'s \`Manual check (advisory):\` line(s); the Decision owner "${ownerName}" has not confirmed it, so keep it on the Owner review (advisory) list`);
     }
   }
@@ -658,8 +781,8 @@ function checkFolder(fs, folder, ids, range) {
     at("index.md", frontier.line, `Frontier says none, but ${unticked.length} row(s) are unticked (${unticked.map((x) => x.num).join(", ")})${owed.length ? `, including review row(s) ${owed.join(", ")} still owed a manual check` : ""}; list them`);
   }
 
-  // The applicable verify record of a ticket: latest Run time, then highest rerun number.
-  const latestOf = (num) => verify.filter((v) => v.num === num && v.run).sort((a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix).at(-1) ?? null;
+  // A ship note's default records for prose claims: each listed ticket's latest record by Run time and rerun number.
+  const lastRunOf = (num) => verify.filter((v) => v.num === num && v.run).sort(byRun).at(-1) ?? null;
   const qCol = sqTable ? sqTable.header.indexOf("question") : -1;
   const listed = (key) => Boolean(sqRows && sqRows.some((row) => unquote(row.cells[qCol]) === key));
 
@@ -671,7 +794,7 @@ function checkFolder(fs, folder, ids, range) {
     // name, or a NN-verify-<sha> prefix meaning every record it starts), else to the note's tickets' latest records.
     for (const claim of s.sqLine.text.matchAll(/([^;]*?)\b(is|are)\s+missing\s+from\s+the\s+index/gi)) {
       const items = claim[1].split(/\b(?:open|sent to grill|decided|missing from the index)\b/i).at(-1).replace(/\([^)]*\)/g, " ").split(/,|\band\b/);
-      let recs = s.tickets.map(latestOf).filter(Boolean);
+      let recs = s.tickets.map(lastRunOf).filter(Boolean);
       const pairs = [];
       for (const seg of items) {
         const exact = seg.match(/\b(\d{2}-verify-[0-9a-f]{7,40}-(?:verification|self-check)(?:-\d+)?\.md)/);
@@ -696,7 +819,7 @@ function checkFolder(fs, folder, ids, range) {
   // modified, or git is unavailable). An item with no status word is not checked.
   for (const s of ships) {
     if (!s.sqLine) continue;
-    const given = shipStatuses(s.sqLine.text, verify, s.tickets.map(latestOf).filter(Boolean));
+    const given = shipStatuses(s.sqLine.text, verify, s.tickets.map(lastRunOf).filter(Boolean));
     if (!given.length) continue;
     const commit = fs.lastCommit?.(`${folder}/${s.name}`) ?? null;
     const t = commit ? sqTableOf(fs.readAt(commit, `${folder}/index.md`)) : sqTable;
@@ -804,27 +927,12 @@ function checkFolder(fs, folder, ids, range) {
 
   // C3 --head: only record commits may follow the newest verified candidate(s) in head's history
   if (range) {
-    const anc = (a, b) => { try { range.git(["merge-base", "--is-ancestor", a, b]); return true; } catch { return false; } };
     const full = new Map();
     let withRecords = 0;
     for (const r of rows.filter((x) => !x.review)) {
-      // Of the ticket's own Mode verification records, the latest whose candidate is in head's history counts.
-      const recs = verify.filter((v) => v.num === r.num && v.ticket === r.file && v.mode === "verification" && v.run).sort((a, b) => b.run.localeCompare(a.run) || b.suffix - a.suffix);
-      if (recs.length) withRecords++;
-      // The newest candidate in head's history counts (a later run on an older commit does not replace it).
-      // A malformed Candidate header is always an error; a commit missing from this clone only when no record is usable.
-      const shas = [];
-      const unusable = [];
-      for (const rec of recs) {
-        if (!rec.candidate) { at(rec.name, 0, "--head: the header needs exactly one `Candidate: <full 40-character sha>`"); continue; }
-        let sha;
-        try { sha = range.git(["rev-parse", "--verify", "--quiet", `${rec.candidate}^{commit}`]).trim(); }
-        catch { unusable.push(["index.md", r.line, `--head: ticket ${r.num}'s verified candidate ${rec.candidate} is not a commit in this repository`]); continue; }
-        if (anc(sha, range.head)) shas.push(sha);
-      }
-      const top = shas.find((x) => !shas.some((y) => y !== x && anc(x, y)));
-      if (top) full.set(top, [...(full.get(top) ?? []), r.num]);
-      else for (const u of unusable) at(...u);
+      if (verify.some((v) => v.num === r.num && v.ticket === r.file && v.mode === "verification")) withRecords++;
+      const c = applicable.get(r.num)?.candidate;
+      if (c) full.set(c, [...(full.get(c) ?? []), r.num]);
     }
     if (withRecords && !full.size) at("index.md", 0, `--head ${range.label}: no verified candidate of this folder is in its history, so nothing after a candidate can be checked`);
     const inHead = [...full.keys()];
@@ -846,6 +954,18 @@ function checkFolder(fs, folder, ids, range) {
     }
   }
   return { problems: P, advisories: A };
+}
+
+// A closed folder carries one `Frozen: <YYYY-MM-DD>` line in its index, added after its last implementing row
+// is ticked; the check then reports it and never reads it again, so later check upgrades cannot break it.
+function frozenOf(index) {
+  const lines = [...index.matchAll(/^Frozen:[ \t]*(.*?)[ \t]*$/gm)].map((m) => m[1]);
+  if (!lines.length) return null;
+  if (lines.length > 1) return { problem: `has ${lines.length} \`Frozen:\` lines; keep exactly one` };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(lines[0]) || !validTime(`${lines[0]} 00:00`)) return { problem: `\`Frozen: ${lines[0]}\` is not \`Frozen: <YYYY-MM-DD>\`` };
+  const rows = [...index.matchAll(/^\|\s*(\d{2})\s*\|.*\|\s*\[ \]\s*\|?\s*$/gm)].map((m) => m[1]);
+  if (rows.length) return { problem: `is Frozen, but implementing row(s) ${rows.join(", ")} are unticked; freeze a folder only once its last implementing row is ticked` };
+  return { date: lines[0] };
 }
 
 function taskRecordsPointer(agents) {
@@ -884,17 +1004,22 @@ function main() {
   // Only folders written in the current record format are checked; older ones are reported as legacy.
   const current = [];
   const problems = [];
+  let frozen = 0;
   for (const f of folders) {
-    const formats = [...(fs.read(`${f}/index.md`) ?? "").matchAll(/^Record format:[ \t]*(\S*)[ \t]*$/gm)].map((m) => m[1]);
+    const index = fs.read(`${f}/index.md`) ?? "";
+    const formats = [...index.matchAll(/^Record format:[ \t]*(\S*)[ \t]*$/gm)].map((m) => m[1]);
+    const fz = frozenOf(index);
     if (formats.length > 1) problems.push(`${f}/index.md: has ${formats.length} \`Record format:\` lines; keep exactly one`);
+    else if (fz?.problem) problems.push(`${f}/index.md: ${fz.problem}`);
+    else if (fz) { frozen++; console.log(`frozen, not checked: ${f} (Frozen: ${fz.date})`); }
     else if (formats[0] === RECORD_FORMAT) current.push(f);
     else if (formats.length && !(/^\d+$/.test(formats[0]) && Number(formats[0]) < Number(RECORD_FORMAT))) problems.push(`${f}/index.md: Record format "${formats[0]}" is not one this check knows; write \`Record format: ${RECORD_FORMAT}\``);
     else console.log(`legacy, not checked: ${f} (${formats.length ? `Record format: ${formats[0]}` : "no \`Record format:\` line"}; this check reads Record format ${RECORD_FORMAT})`);
   }
   const advisories = [];
   for (const f of current) { const r = checkFolder(fs, f, ids, range); problems.push(...r.problems); advisories.push(...r.advisories); }
-  const legacy = folders.length - current.length;
-  const where = `${current.length} spec folder(s) checked${legacy ? `, ${legacy} legacy not checked` : ""}, under ${root}${fs.label ? ` at ${fs.label}` : ""}${range ? `, head ${range.label}` : ""}`;
+  const legacy = folders.length - current.length - frozen;
+  const where = `${current.length} spec folder(s) checked${legacy ? `, ${legacy} legacy not checked` : ""}${frozen ? `, ${frozen} frozen not checked` : ""}, under ${root}${fs.label ? ` at ${fs.label}` : ""}${range ? `, head ${range.label}` : ""}`;
   const advised = advisories.length ? ` (${advisories.length} advisory line(s) above; they do not fail the check)` : "";
   // Advisory lines never change the exit code.
   for (const a of advisories) console.log(`advisory: ${a}`);
@@ -903,7 +1028,7 @@ function main() {
     console.log(`\ncheck-records: ${problems.length} problem(s) in ${where}${advised}. FAIL`);
     return 1;
   }
-  console.log(`check-records: ${where}: records complete, every ticked row has a verdict or a user decision${advised}. OK`);
+  console.log(`check-records: ${where}: records complete, every ticked row has a ready verify record or decisions covering its candidate${advised}. OK`);
   return 0;
 }
 

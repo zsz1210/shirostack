@@ -26,11 +26,11 @@ Under `## Stored state: <what is stored>`, write a `Path | Check | Result` table
 A one-way-door ticket that changes stored data (persisted state, saves, migrations) is ready for ship only when the record has one of these lines under Scope:
 
 ```
-Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Must-fix: <none | list> · Report: <path>
+Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Candidate: <sha the review read> · Must-fix: <none | list> · Report: <path>
 Independent review waived: <YYYY-MM-DD> <user>: <reason>
 ```
 
-- Every field of the review line is required, Report included. The reviewer's model family differs from both the implementer's and the verifier's. The review reads the diff at the candidate sha.
+- Every field of the review line is required, Report included. The reviewer's model family differs from both the implementer's and the verifier's. The review reads the diff at the record's candidate, and its Candidate field names that sha; a review of another sha does not count for this one.
 - Only the user may waive it: `<user>` is exactly the name on the AGENTS.md `Decision owner:` line. A delegate never signs a waiver.
 - Write one of the two lines, never both.
 - Ask the user for the report or the waiver in step 2's round. With neither when you write the record, Overall is "independent review outstanding".

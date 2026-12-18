@@ -7,4 +7,4 @@ Status: ready
 Door: two-way · Blast radius: demo.
 
 ## Record
-- User decision: 2026-12-17 coordinator (delegated by alice, AGENTS.md): accept the AC5 mutant run done outside verify.
+- User decision: 2026-12-17 coordinator (delegated by alice, AGENTS.md): accept-candidate abc1234: accept the AC5 mutant run done outside verify.

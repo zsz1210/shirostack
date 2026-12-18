@@ -135,7 +135,7 @@ test("--rev reads the committed records, not the working tree", () => {
   git("init", "-q");
   git("add", ".");
   assert.equal(git("commit", "-qm", "red").status, 0);
-  writeFileSync(join(tmp, "tasks/demo/01-demo.md"), "# 01\n\n## Record\n- User decision: 2026-12-17 alice: accept the manual check as done.\n");
+  writeFileSync(join(tmp, "tasks/demo/01-demo.md"), "# 01\n\n## Record\n- User decision: 2026-12-17 alice: accept-candidate abc1234: accept the manual check as done.\n");
   assert.equal(run([tmp, "--records", "tasks/demo"]).code, 0);
   const r = run([tmp, "--rev", "HEAD", "--records", "tasks/demo"]);
   assert.equal(r.code, 1, r.out);

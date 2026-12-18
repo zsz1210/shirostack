@@ -19,4 +19,4 @@ none
 | --- | --- | --- |
 | 01-verify-abc1234-verification.md SQ1 | Stuck can never happen | sent to grill |
 
-Record format: 2
+Record format: 3

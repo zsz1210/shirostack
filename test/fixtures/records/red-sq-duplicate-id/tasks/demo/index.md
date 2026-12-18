@@ -16,4 +16,4 @@ Spec: docs/specs/0001-demo.md
 | --- | --- | --- |
 | 01-verify-abc1234-verification.md SQ1 | Button size | open |
 
-Record format: 2
+Record format: 3
