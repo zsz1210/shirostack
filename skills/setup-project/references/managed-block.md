@@ -12,10 +12,10 @@ Read this in step 5. When `AGENTS.md` does not exist, create it with only this b
 | lint | ... | ... |
 | test | ... | ... |
 | gate | ... | Runs <every step, by script name, in order>; all must pass. |
+| preflight-server | --setup "ln -s <repo>/node_modules node_modules" --server "npx --no-install vite --host 127.0.0.1 --port <free> --strictPort" | The local server starts in a fresh worktree; preflight.mjs takes these arguments before dispatch, in verify step 1 and in feedback. |
 
 ### Specs
 <location, and the spec format or a pointer to it>
-
 ### Glossary
 GLOSSARY.md
 
