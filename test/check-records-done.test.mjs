@@ -42,6 +42,16 @@ const decide = (d, file, line) => {
   appendFileSync(p, `- User decision: ${line}\n`);
 };
 const openMustFix = (d) => sub(d, "42-ship-abc1234.md", "- open must-fix: none", "- open must-fix: two tabs lose a clear");
+// Points ticket t's green record at a real commit: it is renamed for the sha (a record is named after its
+// candidate), and its header, its review line, the index's spec-question row and the ticket's decision name it.
+const bind = (d, t, sha) => {
+  const f = `${t}-verify-abc1234-verification.md`;
+  const to = `${t}-verify-${sha.slice(0, 7)}-verification.md`;
+  writeFileSync(join(d, to), readFileSync(join(d, f), "utf8").replace(`Candidate: ${A}`, `Candidate: ${sha}`).replace("Candidate: abc1234 ·", `Candidate: ${sha.slice(0, 7)} ·`));
+  rmSync(join(d, f));
+  if (readFileSync(join(d, "index.md"), "utf8").includes(f)) sub(d, "index.md", f, to);
+  if (t === "03" || t === "04") sub(d, `${t}-demo.md`, "accept-candidate abc1234", `accept-candidate ${sha.slice(0, 7)}`);
+};
 
 test("Done (1): an older candidate's pass after a newer candidate failed is stale", () => {
   const newer = (d) => rec01(d, "01-verify-def5678-verification.md", { cand: B, verdict: "fail" });
@@ -73,11 +83,10 @@ test("Done (1) with --head: the newest candidate in head's history counts, not a
   const y = git("rev-parse", "HEAD");
   cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
   const d = join(dir, "tasks/demo");
-  for (const t of ["01", "02", "03", "04"]) sub(d, `${t}-verify-abc1234-verification.md`, `Candidate: ${A}`, `Candidate: ${x}`);
-  sub(d, "02-verify-abc1234-verification.md", "Candidate: abc1234 ·", `Candidate: ${x.slice(0, 7)} ·`);
-  for (const t of ["03", "04"]) sub(d, `${t}-demo.md`, "accept-candidate abc1234", `accept-candidate ${x.slice(0, 7)}`);
+  bind(d, "01", x);
+  for (const t of ["02", "03", "04"]) bind(d, t, y);
   rec01(d, `01-verify-${y.slice(0, 7)}-verification.md`, { cand: y, verdict: "fail" });
-  rec01(d, "01-verify-abc1234-verification-2.md", { cand: x, time: "2026-12-17 03:00" });
+  rec01(d, `01-verify-${x.slice(0, 7)}-verification-2.md`, { cand: x, time: "2026-12-17 03:00" });
   git("add", "."); git("commit", "-qm", "records");
   const r = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(r.code, 1, r.out);
@@ -208,10 +217,8 @@ test("Done (5) with --head: a verified candidate outside head's history is no ca
   git("checkout", "-q", "main");
   cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
   const d = join(dir, "tasks/demo");
-  for (const t of ["02", "03", "04"]) sub(d, `${t}-verify-abc1234-verification.md`, `Candidate: ${A}`, `Candidate: ${cand}`);
-  sub(d, "01-verify-abc1234-verification.md", `Candidate: ${A}`, `Candidate: ${off}`);
-  sub(d, "02-verify-abc1234-verification.md", "Candidate: abc1234 ·", `Candidate: ${cand.slice(0, 7)} ·`);
-  for (const t of ["03", "04"]) sub(d, `${t}-demo.md`, "accept-candidate abc1234", `accept-candidate ${cand.slice(0, 7)}`);
+  for (const t of ["02", "03", "04"]) bind(d, t, cand);
+  bind(d, "01", off);
   git("add", "."); git("commit", "-qm", "records");
   const r = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(r.code, 1, r.out);
@@ -239,29 +246,31 @@ test("Done (6): a reversible manual check still pending is advisory; a one-way o
   assert.match(decided.out, /review row 01R is ticked, but 01R-screenshot-review\.md has no `Manual check: <YYYY-MM-DD> alice: <result>` line/);
 });
 
-test("Frozen: a closed folder is reported and never read again", () => {
+test("Frozen: a folder in the current format is still checked in full; in an older one only its closure is read", () => {
   const freeze = (d, line = "Frozen: 2026-12-18") => sub(d, "index.md", "Record format: 3", `Record format: 3\n${line}`);
   const broken = (d) => { freeze(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | bogus |"); rmSync(join(d, "04-verify-abc1234-verification.md")); };
   const r = check(project(broken));
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /^frozen, not checked: tasks\/demo \(Frozen: 2026-12-18\)$/m);
-  assert.match(r.out, /0 spec folder\(s\) checked, 1 frozen not checked/);
-  // An older format frozen too is simply frozen.
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /row 04 is ticked, but it has no verify record/);
+  assert.match(r.out, /status "bogus" must be open/);
+  assert.match(r.out, /1 spec folder\(s\) checked, under/);
+  // Once the folder is in an older format, the check reads only its closure, and says so.
   const old = check(project((d) => { broken(d); sub(d, "index.md", "Record format: 3", "Record format: 2"); }));
   assert.equal(old.code, 0, old.out);
-  assert.match(old.out, /frozen, not checked: tasks\/demo/);
+  assert.match(old.out, /^frozen, not checked: tasks\/demo \(Frozen: 2026-12-18; Record format: 2\)$/m);
+  assert.match(old.out, /0 spec folder\(s\) checked, 1 frozen not checked, under tasks\/demo: no folder in Record format 3; only each frozen folder's closure .* was read\. OK/);
   // Freezing is only for a closed folder, with one real date.
   const open = check(project((d) => { freeze(d); sub(d, "index.md", "| 03 | [Demo 03](03-demo.md) | none | two-way | [x] |", "| 03 | [Demo 03](03-demo.md) | none | two-way | [ ] |"); }));
   assert.equal(open.code, 1, open.out);
-  assert.match(open.out, /tasks\/demo\/index\.md: is Frozen, but implementing row\(s\) 03 are unticked; freeze a folder only once its last implementing row is ticked/);
+  assert.match(open.out, /tasks\/demo\/index\.md: is Frozen, but row\(s\) 03 are unticked; freeze a folder only once every row is ticked/);
   const badDate = check(project((d) => freeze(d, "Frozen: 2026-13-01")));
   assert.equal(badDate.code, 1, badDate.out);
   assert.match(badDate.out, /`Frozen: 2026-13-01` is not `Frozen: <YYYY-MM-DD>`/);
   const twice = check(project((d) => freeze(d, "Frozen: 2026-12-18\nFrozen: 2026-12-19")));
   assert.equal(twice.code, 1, twice.out);
   assert.match(twice.out, /has 2 `Frozen:` lines; keep exactly one/);
-  // Beside a frozen folder, an open one is still checked.
-  const dir = project(broken);
+  // Beside a frozen folder in an older format, an open one is still checked.
+  const dir = project((d) => { broken(d); sub(d, "index.md", "Record format: 3", "Record format: 2"); });
   cpSync(join(green, "tasks/demo"), join(dir, "tasks/live"), { recursive: true });
   sub(join(dir, "tasks/live"), "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | open |");
   const mixed = run([dir]);

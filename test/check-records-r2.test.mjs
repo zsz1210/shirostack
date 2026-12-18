@@ -25,12 +25,17 @@ function project(edit) {
 const run = (args) => { const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" }); return { code: r.status, out: r.stdout + r.stderr }; };
 const errors = (out) => out.split("\n").filter((l) => l.startsWith("error:"));
 const sub = (d, f, a, b) => { const p = join(d, f); const t = readFileSync(p, "utf8"); assert.ok(t.includes(a), `${f} lacks ${a}`); writeFileSync(p, t.replace(a, b)); };
-// Points ticket t's record (header and review line) and its decision at a real commit.
+// Points ticket t's record at a real commit: the record is renamed for the sha (a record is named after its
+// candidate), and its header, its review line, the index's spec-question row and the ticket's decision name it.
 const setCand = (d, t, sha) => {
   const f = `${t}-verify-abc1234-verification.md`;
+  const to = `${t}-verify-${sha.slice(0, 7)}-verification.md`;
   sub(d, f, "Candidate: abc1234abc1234abc1234abc1234abc1234abc12", `Candidate: ${sha}`);
   if (readFileSync(join(d, f), "utf8").includes("Candidate: abc1234 ·")) sub(d, f, "Candidate: abc1234 ·", `Candidate: ${sha.slice(0, 7)} ·`);
   if (t === "03" || t === "04") sub(d, `${t}-demo.md`, "accept-candidate abc1234", `accept-candidate ${sha.slice(0, 7)}`);
+  writeFileSync(join(d, to), readFileSync(join(d, f), "utf8"));
+  rmSync(join(d, f));
+  if (readFileSync(join(d, "index.md"), "utf8").includes(f)) sub(d, "index.md", f, to);
 };
 const addRow = (d, row) => sub(d, "index.md", "| 04 | [Demo 04](04-demo.md) | none | two-way (inferred) | [x] |", `| 04 | [Demo 04](04-demo.md) | none | two-way (inferred) | [x] |\n${row}`);
 const review = (d, { done = true, record = "- Manual check: 2026-12-17 alice: the AC1 screenshot shows the outline." } = {}) => {
@@ -58,7 +63,7 @@ test("C2 red: a ticked review row signed by a delegate", () => {
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /review row 01R is ticked, but a `Manual check:` line is signed by "coordinator \(delegated by alice, AGENTS\.md\)"; only the Decision owner "alice" signs a manual check/);
 });
-for (const [what, record] of [["only a pending line", "- Manual check: pending."], ["only a User decision line", "- User decision: 2026-12-17 alice: accept without the screenshot."]]) {
+for (const [what, record] of [["only a pending line", "- Manual check: pending."], ["only a User decision line", "- User decision: 2026-12-17 alice: accept-candidate abc1234: accept without the screenshot."]]) {
   test(`C2 red: a ticked review row with ${what}`, () => {
     const r = run([project((d) => review(d, { record })), "--records", "tasks/demo"]);
     assert.equal(r.code, 1, r.out);
@@ -81,7 +86,7 @@ test("C2 red: Frontier none with an unticked ordinary row", () => {
 });
 
 // C3 --head: only record commits follow the newest verified candidate
-test("C3 --head: green after record-only commits, red after a code commit, older candidates ignored", () => {
+test("C3 --head: green after record-only commits, red after a code commit; a ticket ticked before later code is not checked again", () => {
   const dir = join(tmp, "git");
   mkdirSync(dir);
   const git = (...a) => { const r = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
@@ -90,12 +95,24 @@ test("C3 --head: green after record-only commits, red after a code commit, older
   writeFileSync(join(dir, "a.js"), "1\n");
   git("add", "."); git("commit", "-qm", "older ticket code");
   const older = git("rev-parse", "HEAD");
+  cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
+  const d = join(dir, "tasks/demo");
+  for (const t of ["01", "03", "04"]) setCand(d, t, older);
+  // Tickets 01, 03 and 04 are ticked in their record commit; ticket 02 is still open.
+  const rec02 = readFileSync(join(d, "02-verify-abc1234-verification.md"), "utf8");
+  rmSync(join(d, "02-verify-abc1234-verification.md"));
+  const row02 = "| 02 | [Demo 02](02-demo.md) | none | one-way |";
+  sub(d, "index.md", `${row02} [x] |`, `${row02} [ ] |`);
+  sub(d, "index.md", "## Frontier\n\nnone", "## Frontier\n\n02");
+  git("add", "."); git("commit", "-qm", "record commit for 01, 03 and 04");
   writeFileSync(join(dir, "a.js"), "2\n");
   git("commit", "-qam", "ticket 02 code");
   const cand = git("rev-parse", "HEAD");
-  cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
-  for (const t of ["01", "02", "03", "04"]) setCand(join(dir, "tasks/demo"), t, t === "02" ? cand : older);
-  writeFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification-2.md"), readFileSync(join(dir, "tasks/demo/02-verify-abc1234-verification.md"), "utf8").replace(cand, "f".repeat(40)).replace(`Candidate: ${cand.slice(0, 7)} ·`, "Candidate: fffffff ·").replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 00:30"));
+  writeFileSync(join(d, "02-verify-abc1234-verification.md"), rec02);
+  setCand(d, "02", cand);
+  sub(d, "index.md", `${row02} [ ] |`, `${row02} [x] |`);
+  sub(d, "index.md", "## Frontier\n\n02", "## Frontier\n\nnone");
+  writeFileSync(join(d, "02-verify-fffffff-verification-2.md"), readFileSync(join(d, `02-verify-${cand.slice(0, 7)}-verification.md`), "utf8").replace(cand, "f".repeat(40)).replace(`Candidate: ${cand.slice(0, 7)} ·`, "Candidate: fffffff ·").replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 00:30"));
   git("add", "."); git("commit", "-qm", "record commit");
   const ok = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(ok.code, 0, ok.out);
@@ -155,14 +172,21 @@ test("A1: a spec OQn row must cite the ticket that answers it", () => {
 
 // A2: Record format header
 const dropFormat = (d) => sub(d, "index.md", "\nRecord format: 3\n", "\n");
-test("A2: a folder without Record format is legacy, not checked, and does not fail", () => {
-  const r = run([project((d) => { dropFormat(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | bogus |"); }), "--records", "tasks/demo"]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /^legacy, not checked: tasks\/demo \(no `Record format:` line; this check reads Record format 3\)$/m);
+test("A2: a folder without Record format is not checked, and fails unless it is frozen", () => {
+  const bogus = (d) => { dropFormat(d); sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | bogus |"); };
+  const r = run([project(bogus), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^error: tasks\/demo\/index\.md: an index with no `Record format:` line is older than the 3 this check reads, so the folder is not checked/m);
   assert.match(r.out, /0 spec folder\(s\) checked, 1 legacy not checked/);
+  // Frozen, only its closure is read, so the bogus status does not count.
+  const frozen = run([project((d) => { bogus(d); sub(d, "index.md", "Spec: ", "Frozen: 2026-12-19\nSpec: "); }), "--records", "tasks/demo"]);
+  assert.equal(frozen.code, 0, frozen.out);
+  assert.match(frozen.out, /^frozen, not checked: tasks\/demo \(Frozen: 2026-12-19; no Record format line\)$/m);
 });
-test("A2: an older Record format is legacy; an unknown one or two lines fail", () => {
-  assert.match(run([project((d) => sub(d, "index.md", "Record format: 3", "Record format: 2")), "--records", "tasks/demo"]).out, /legacy, not checked: tasks\/demo \(Record format: 2;/);
+test("A2: an older Record format is not checked; an unknown one or two lines fail", () => {
+  const older = run([project((d) => sub(d, "index.md", "Record format: 3", "Record format: 2")), "--records", "tasks/demo"]);
+  assert.equal(older.code, 1, older.out);
+  assert.match(older.out, /tasks\/demo\/index\.md: Record format 2 is older than the 3 this check reads, so the folder is not checked/);
   const newer = run([project((d) => sub(d, "index.md", "Record format: 3", "Record format: 4")), "--records", "tasks/demo"]);
   assert.equal(newer.code, 1, newer.out);
   assert.match(newer.out, /Record format "4" is not one this check knows/);
@@ -170,14 +194,14 @@ test("A2: an older Record format is legacy; an unknown one or two lines fail", (
   assert.equal(two.code, 1, two.out);
   assert.match(two.out, /has 2 `Record format:` lines; keep exactly one/);
 });
-test("A2: a legacy folder beside a current one: only the current one is checked", () => {
+test("A2: a legacy folder beside a current one: only the current one is checked, and the legacy one is reported", () => {
   const dir = project((d) => sub(d, "index.md", "| Stuck can never happen | sent to grill |", "| Stuck can never happen | open |"));
   cpSync(join(dir, "tasks/demo"), join(dir, "tasks/old"), { recursive: true });
   dropFormat(join(dir, "tasks/old"));
   const r = run([dir]);
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /legacy, not checked: tasks\/old/);
-  assert.equal(errors(r.out).length, 1, r.out);
+  assert.match(r.out, /tasks\/old\/index\.md: an index with no `Record format:` line is older than the 3 this check reads/);
+  assert.equal(errors(r.out).length, 2, r.out);
   assert.match(r.out, /tasks\/demo\/index\.md:\d+: every ticket row is ticked/);
   assert.match(r.out, /1 spec folder\(s\) checked, 1 legacy not checked/);
 });
@@ -223,7 +247,7 @@ test("C3 --head: a later rerun outside head's history does not hide the candidat
   cpSync(join(green, "tasks"), join(dir, "tasks"), { recursive: true });
   const d = join(dir, "tasks/demo");
   for (const t of ["01", "02", "03", "04"]) setCand(d, t, cand);
-  writeFileSync(join(d, "02-verify-abc1234-verification-2.md"), readFileSync(join(d, "02-verify-abc1234-verification.md"), "utf8").replace(cand, off).replace(`Candidate: ${cand.slice(0, 7)} ·`, `Candidate: ${off.slice(0, 7)} ·`).replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 02:00"));
+  writeFileSync(join(d, `02-verify-${off.slice(0, 7)}-verification-2.md`), readFileSync(join(d, `02-verify-${cand.slice(0, 7)}-verification.md`), "utf8").replace(cand, off).replace(`Candidate: ${cand.slice(0, 7)} ·`, `Candidate: ${off.slice(0, 7)} ·`).replace("Run: 2026-12-17 01:00", "Run: 2026-12-17 02:00"));
   git("add", "."); git("commit", "-qm", "records");
   const ok = run([dir, "--records", "tasks/demo", "--head", "HEAD"]);
   assert.equal(ok.code, 0, ok.out);

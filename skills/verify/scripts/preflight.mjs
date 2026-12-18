@@ -7,8 +7,9 @@
 //   <operation>: refused (environment): <text>   started but failed: missing module, port in use, bad repo
 //   <operation>: refused: <text>                 not tried (read-only run, or a needed operation was refused)
 //   <operation>: needs approval: <command>       --human-present: the session would ask, someone can answer
-// The session rules are judged before an operation runs: one the session would refuse or ask about is
-// reported and never executed, so a disallowed --setup, --server or --check has no side effect here.
+// The session rules are judged before an operation runs (deny, then ask, then allow): one the session would
+// refuse or ask about is reported and never executed, so a disallowed --setup, --server or --check has no side
+// effect here. Each operation runs exactly the command that was judged, in its own folder (never git -C).
 // Exit 1 when a required operation is refused. --read-only creates nothing: it tries only git-read and
 // loopback, reports the write operations as refused (not tried), skips the session checks and exits 0.
 // --only names the base operations one role needs (a reviewer: git-read); the others are not tried.
@@ -51,12 +52,14 @@ Every npx in --setup, --server and --check runs as npx --no-install: a missing p
 Session rules (Claude Code syntax: Bash, Bash(git add:*), Bash(npm run *), Bash(npm test); others ignored):
 --allowed-tools     the runner's allow rules, separated by commas or spaces
 --disallowed-tools  the runner's deny rules; a deny rule wins over every allow rule
---settings          a Claude Code settings file; reads permissions.allow, deny, ask and defaultMode
+--settings          a Claude Code settings file; reads permissions.allow, deny, ask and defaultMode; an ask
+                    rule wins over every allow rule and mode, and ask rules alone are checked too
 --permission-mode   default | acceptEdits (also allows mkdir, touch, cp, mv, rm, rmdir, sed, assuming the
                     paths are inside the session's directories) | bypassPermissions (allows all but deny)
 --human-present     someone answers approval prompts: print "needs approval" instead of refusing
 An operation the session would refuse or ask about is reported without running it.
 
+Each operation runs the command its --verbose line shows, in the repo, the worktree or scratch: the command judged.
 Operations: git-read (the candidate through git), loopback (listen on 127.0.0.1), scratch-write, copy (cp -R),
 worktree (git worktree add/remove), git-status and git-stage (inside the throwaway worktree), then each --also,
 setup, server and each --check.
@@ -182,12 +185,14 @@ function sessionVerdict(o, commands) {
   for (const c of commands) for (const sub of subcommands(c)) {
     const denied = o.deny.find((r) => ruleMatches(r, sub));
     if (denied) return { kind: "refused", text: `denied by ${denied}` };
-    if (o.allow === null && o.mode !== "bypassPermissions") continue; // deny rules only: allow side not checked
+    // An ask rule wins over every allow rule, the permission mode and the built-ins.
+    const ask = o.ask.find((r) => ruleMatches(r, sub));
+    if (ask) { if (!asked.some((a) => a.sub === sub)) asked.push({ sub, ask }); continue; }
+    if (o.allow === null && o.mode !== "bypassPermissions") continue; // deny and ask rules only: allow side not checked
     const word = sub.split(" ")[0];
     if (BUILTIN.has(word) || o.mode === "bypassPermissions" || (o.mode === "acceptEdits" && EDIT_COMMANDS.has(word))) continue;
     if ((o.allow ?? []).some((r) => ruleMatches(r, sub))) continue;
-    const ask = o.ask.find((r) => ruleMatches(r, sub));
-    if (!missing.includes(sub) && !asked.some((a) => a.sub === sub)) (ask ? asked.push({ sub, ask }) : missing.push(sub));
+    if (!missing.includes(sub)) missing.push(sub);
   }
   if (!missing.length && !asked.length) return null;
   const all = [...missing, ...asked.map((a) => a.sub)];
@@ -203,6 +208,9 @@ const PERMISSION = /\b(EACCES|EPERM)\b|permission denied|operation not permitted
 const fail = (text, kind) => ({ ok: false, kind: kind ?? (PERMISSION.test(text) ? "permission" : "environment"), text });
 const notTried = (text) => ({ ok: false, kind: "not-tried", text });
 
+// A shell word: kept as is when plain, else single-quoted.
+const q = (s) => (/^[A-Za-z0-9_/.:@%+=,-]+$/.test(s) ? s : `'${String(s).replace(/'/g, "'\\''")}'`);
+
 function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 60000, ...opts });
   if (r.error) return fail(r.error.message);
@@ -216,7 +224,7 @@ const noInstall = (cmd) => cmd.replace(/(^|[;&|(!\n])((?:\s*[A-Za-z_][A-Za-z0-9_
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   const sessionOn = !o.readOnly && (o.allow !== null || o.mode === "bypassPermissions");
-  const sessionDeny = !o.readOnly && o.deny.length > 0;
+  const sessionRules = !o.readOnly && (o.deny.length > 0 || o.ask.length > 0);
   const results = [];
   const label = (r) => r.kind === "not-tried" ? `refused: ${oneLine(r.text)}` : `refused (${r.kind}): ${oneLine(r.text)}`;
   const report = (name, status, line) => { results.push({ name, status }); console.log(`${name}: ${line}`); };
@@ -225,7 +233,7 @@ async function main() {
   // operation that did not run, as { status, text }.
   const attempt = async (name, cmd, session, exec, held = null) => {
     if (o.verbose && cmd) console.log(`# ${name}: ${cmd}`);
-    const sv = (sessionOn || sessionDeny) && session.length ? sessionVerdict(o, session) : null;
+    const sv = (sessionOn || sessionRules) && session.length ? sessionVerdict(o, session) : null;
     if (sv?.kind === "refused") { report(name, "refused", `refused (session): ${sv.text}`); return { ok: false, held: "refused" }; }
     if (held) { report(name, held.status, held.status === "approval" ? `needs approval: ${held.text}` : `refused: ${held.text}`); return { ok: false, held: held.status }; }
     if (sv) { report(name, "approval", `needs approval: ${sv.text}`); return { ok: false, held: "approval" }; }
@@ -247,8 +255,10 @@ async function main() {
   for (const c of o.checks) c.command = fill(c.command);
   if (port !== null) console.log(`note: <free> is port ${port}`);
 
+  // The command an operation types: judged by the session rules, then run as is in its folder.
+  const typed = (name, cmd, cwd, held = null) => attempt(name, cmd, [cmd], () => run(cmd, [], { cwd, shell: true }), held);
   // Reading the candidate through git is all a read-only run does.
-  if (want("git-read")) await attempt("git-read", `git -C ${repo} cat-file -e ${o.rev}^{commit}`, [`git cat-file -e ${o.rev}^{commit}`], () => run("git", ["-C", repo, "cat-file", "-e", `${o.rev}^{commit}`]));
+  if (want("git-read")) await typed("git-read", `git cat-file -e ${q(`${o.rev}^{commit}`)}`, repo);
   if (want("loopback")) await attempt("loopback", "listen on 127.0.0.1:0", [], () => listen(0));
   const writeOps = [...BASE_OPS.slice(2).filter(want), ...o.also, ...(o.setup ? ["setup"] : []), ...(o.server ? ["server"] : []), ...o.checks.map((c) => c.name)];
   if (o.readOnly) {
@@ -264,6 +274,8 @@ async function main() {
   // Before the scratch folder exists (or when it was refused), commands name it as <scratch>.
   const dir = box ?? join(scratch, "<scratch>");
   const wt = join(dir, "worktree");
+  // The worktree is removed with the command judged with it.
+  const wtRemove = `git worktree remove --force ${q(wt)}`;
   const noBox = box ? null : { status: "refused", text: "needs the scratch folder, which was refused" };
   let wtRun = { ok: false, held: "refused" };
   try {
@@ -273,35 +285,32 @@ async function main() {
       });
     }
     if (want("copy")) {
-      const cp = `cp -R ${dir}/tree ${dir}/tree-copy`;
+      const cp = `cp -R ${q(join(dir, "tree"))} ${q(join(dir, "tree-copy"))}`;
       await attempt("copy", cp, [cp], () => {
         try { mkdirSync(join(box, "tree/sub"), { recursive: true }); writeFileSync(join(box, "tree/sub/f.txt"), "f\n"); } catch { /* reported by cp */ }
-        return run("cp", ["-R", join(box, "tree"), join(box, "tree-copy")]);
+        return run(cp, [], { cwd: box, shell: true });
       }, noBox);
     }
     if (want("worktree")) {
-      wtRun = await attempt("worktree", `git -C ${repo} worktree add --detach ${wt} ${o.rev}`, [`git worktree add --detach ${wt} ${o.rev}`, `git worktree remove --force ${wt}`],
-        () => run("git", ["-C", repo, "worktree", "add", "--detach", wt, o.rev]), noBox);
+      const add = `git worktree add --detach ${q(wt)} ${q(o.rev)}`;
+      wtRun = await attempt("worktree", add, [add, wtRemove], () => run(add, [], { cwd: repo, shell: true }), noBox);
     }
     const noWt = needs("the throwaway worktree", wtRun);
-    if (want("git-status")) await attempt("git-status", `git -C ${wt} status --porcelain`, ["git status --porcelain"], () => run("git", ["-C", wt, "status", "--porcelain"]), noWt);
+    if (want("git-status")) await typed("git-status", "git status --porcelain", wt, noWt);
     if (want("git-stage")) {
-      await attempt("git-stage", `git -C ${wt} add .preflight-probe`, ["git add .preflight-probe"], () => {
-        try { writeFileSync(join(wt, ".preflight-probe"), "probe\n"); return run("git", ["-C", wt, "add", ".preflight-probe"]); } catch (e) { return fail(e.message); }
+      await attempt("git-stage", "git add .preflight-probe", ["git add .preflight-probe"], () => {
+        try { writeFileSync(join(wt, ".preflight-probe"), "probe\n"); return run("git add .preflight-probe", [], { cwd: wt, shell: true }); } catch (e) { return fail(e.message); }
       }, noWt);
     }
     for (const x of o.also) {
-      if (x === "clone") {
-        const d = join(dir, "clone");
-        await attempt(x, `git clone --no-checkout --shared ${repo} ${d}`, [`git clone --no-checkout --shared ${repo} ${d}`], () => run("git", ["clone", "-q", "--no-checkout", "--shared", repo, d]), noBox);
-      } else if (x === "archive") {
-        const f = join(dir, "candidate.tar");
-        await attempt(x, `git -C ${repo} archive -o ${f} ${o.rev}`, [`git archive -o ${f} ${o.rev}`], () => run("git", ["-C", repo, "archive", "-o", f, o.rev]), noBox);
-      } else {
+      if (x === "clone") await typed(x, `git clone --no-checkout --shared ${q(repo)} ${q(join(dir, "clone"))}`, box, noBox);
+      else if (x === "archive") await typed(x, `git archive -o ${q(join(dir, "candidate.tar"))} ${q(o.rev)}`, repo, noBox);
+      else {
         const f = join(dir, "tree/sub/f.txt");
-        await attempt(x, `sed -i.bak s/f/g/ ${f}`, [`sed -i.bak s/f/g/ ${f}`], () => {
+        const sed = `sed -i.bak s/f/g/ ${q(f)}`;
+        await attempt(x, sed, [sed], () => {
           try { mkdirSync(join(box, "tree/sub"), { recursive: true }); writeFileSync(f, "f\n"); } catch { /* reported by sed */ }
-          return run("sed", ["-i.bak", "s/f/g/", f]);
+          return run(sed, [], { cwd: box, shell: true });
         }, noBox);
       }
     }
@@ -313,7 +322,7 @@ async function main() {
     for (const c of o.checks) await attempt(c.name, c.command, [c.command], () => run(c.command, [], { cwd, shell: true }), held);
   } finally {
     if (wtRun.ok) {
-      const rm = run("git", ["-C", repo, "worktree", "remove", "--force", wt]);
+      const rm = run(wtRemove, [], { cwd: repo, shell: true });
       if (!rm.ok) report("worktree-remove", "refused", label(rm));
     }
     if (box) {

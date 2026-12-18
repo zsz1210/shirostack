@@ -7,7 +7,7 @@ Read this in step 6 with [record-format.md](record-format.md).
 - Each criterion appears exactly once in the spec-axis table, with exactly one verdict. A not-requested axis has no table, only its heading.
 - Axis verdict: not requested when the user named only the other axis; else any fail -> fail; else any inconclusive -> inconclusive; else pass. A not-run criterion makes the axis inconclusive.
 - Overall, the first that applies: any fail -> back to the executor with the must-fix list. Inconclusive -> the user decides. A partial run -> partial: never ready for ship; the not-requested axis still has to run. A self-check -> self-check passed: an independent rerun in a fresh session is needed before ship. A one-way-door ticket that changes stored data with no review or waiver line -> independent review outstanding (see [stored-state.md](stored-state.md)). Else (Mode verification, both axes pass) -> ready for ship. Only this last case goes to ship as passed verification.
-- The `Overall:` line holds exactly one of the values above (the list in [record-format.md](record-format.md)) and nothing else; put any comment on the next line. A stored-state path that did not pass, or a review with must-fix, rules out ready for ship.
+- The `Overall:` line holds exactly one of the values above (the list in [record-format.md](record-format.md)) and nothing else; put any comment on the next line. A stored-state path that did not pass, or a review with must-fix, rules out ready for ship; so does an earlier record's review must-fix on the same candidate, until a new review of it lists none.
 - For any other one-way-door ticket, add the line "Recommend independent-model review." under Scope.
 - The header's `Run: <YYYY-MM-DD HH:MM>` is required: of one candidate's records, the latest is the one with the latest Run time, then the highest `-N` rerun number. Reruns are numbered -2, -3, … (the first run has no suffix; -0 and -1 fail the check). Two records with the same Run time and rerun number make the latest ambiguous; rerun with a later time.
 - Each section heading appears once. Lines inside code fences, or under a section other than the one that defines them, do not count.
@@ -15,11 +15,11 @@ Read this in step 6 with [record-format.md](record-format.md).
 ## Decisions
 
 - Done reads one applicable record per ticket: the newest candidate's latest Mode verification record. Without `--head` that is the latest record's candidate, and verifying an older candidate again after a newer one is stale; with `--head` it is the newest verified candidate in head's history. A decision never replaces that record.
-- A ticket's `## Record` holds `- User decision: <YYYY-MM-DD> <who>: <kind>[ <candidate sha>]: <what>`, one kind per line, covering only that candidate:
-  - `answer-sq`: answers a spec question. It covers nothing in the Done rule.
+- A ticket's `## Record` holds `- User decision: <YYYY-MM-DD> <who>: <kind>[ <candidate sha>]: <what>`, one kind per line, covering only that candidate. The check reads every such line, whether or not its row is ticked:
+  - `answer-sq`: answers a spec question, and names no sha (`answer-sq: <what>`). It covers nothing in the Done rule.
   - `accept-candidate <sha>`: accepts an inconclusive record (Overall "the user decides"). The Decision owner, or a delegate granted it on a two-way door.
-  - `accept-limitation <sha>`: accepts a fail, or a must-fix in the record or in a ship note about that candidate, as a known limitation. The Decision owner only.
-  - `waive-review <sha>`: accepts an independent review that is missing or read another sha. The Decision owner only.
+  - `accept-limitation <sha>`: accepts a fail, or a must-fix in a record's review or in a ship note about that candidate, as a known limitation. It covers the candidate as a whole, including a must-fix a later note adds, so sign it after reading them all. The Decision owner only.
+  - `waive-review <sha>`: accepts an independent review that is missing or read another sha; it never clears a must-fix a review of that candidate found. The Decision owner only.
 - No decision covers a partial run, a self-check, a missing axis or an unrecorded stored-state path: rerun verify.
 - A delegate signs `<name> (delegated by <owner>, AGENTS.md)`, only the kinds its line grants (`Decision delegate: <name>: <answer-sq, accept-candidate> until <YYYY-MM-DD>`), on or before that date, in a fresh session, never the one that implemented the candidate.
 

@@ -11,9 +11,9 @@
 //       decision answers has a row citing the ticket.
 //   C6  Done: a ticked implementing row's applicable record (its newest candidate's) is ready for ship, or
 //       decisions of the right kind and signer for that candidate cover what it lacks.
-// Errors exit 1; `advisory:` lines report unfinished, reversible work and never change the exit code. Folders
-// without `Record format: 3` (legacy) or with `Frozen:` (closed) are reported, not checked. Lines in code
-// fences never count; CRLF reads as LF.
+// Errors exit 1; `advisory:` lines report unfinished, reversible work and never change the exit code. A folder in
+// Record format 3 is checked, frozen or not; one in an older format fails unless it is frozen (closed), when only
+// its tickets table is read. Lines in code fences never count; CRLF reads as LF.
 // Dependency-free: node:* built-ins only. With --rev it reads one commit through git and writes nothing.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -30,8 +30,10 @@ repo       project root (default: current directory)
            history is the one the Done rule reads, and every commit after it must change only files
            in the spec folder, or a feedback record beside it (needs git)
 
-A spec folder is checked only when its index.md has the line \`Record format: ${RECORD_FORMAT}\`; a folder
-without it is reported as "legacy, not checked", and one with \`Frozen: <YYYY-MM-DD>\` as "frozen, not checked".
+A spec folder whose index.md has the line \`Record format: ${RECORD_FORMAT}\` is checked, also when it is frozen. A
+folder in an older format is not checked: with \`Frozen: <YYYY-MM-DD>\` (one tickets table, every row ticked,
+the owner's \`Manual check:\` on each one-way review row) it is reported as "frozen, not checked"; without it
+the run fails. A Task records folder that holds only light records (<YYYYMMDD>-light-<slug>.md) passes.
 
 AGENTS.md names the user with \`Decision owner: <name>\` and each delegate with
 \`Decision delegate: <name>: <kinds> until <YYYY-MM-DD>\` (kinds: answer-sq, accept-candidate); names
@@ -132,6 +134,9 @@ function tables(lines, offset = 0) {
   }
   return out;
 }
+// The index's tickets tables (any table with a Done column; exactly one is expected), and their rows by header.
+const ticketsTables = (index) => tables(index.split("\n")).filter((t) => t.header.includes("done"));
+const tableRows = (t) => t.rows.map((r) => ({ num: r.cells[t.header.indexOf("#")], done: r.cells[t.header.indexOf("done")] === "[x]", cells: r.cells, line: r.line }));
 // Section under `## <name>` (the heading may carry a value after a colon), until the next `## `.
 function section(text, name) {
   const lines = text.split("\n");
@@ -141,6 +146,13 @@ function section(text, name) {
   let j = i + 1;
   while (j < lines.length && !/^##\s/.test(lines[j])) j++;
   return { value: lines[i].trim().match(re)[1].trim(), line: i + 1, body: lines.slice(i + 1, j), offset: i + 1 };
+}
+// A row's door: its index cell, else the `Door:` line under its ticket's `## Risk`; null when neither says.
+function doorOf(cell, ticket) {
+  const d = ((cell ?? "").trim().toLowerCase().match(/^(one-way|two-way)(?:\s*\([^)]*\))?$/) || [])[1];
+  if (d) return d;
+  const risk = section(ticket ?? "", "Risk");
+  return (risk?.body.map((l) => l.match(/^Door:[ \t]*(one-way|two-way)(?:[ \t]*\([^)]*\))?(?=[ \t]*(?:·|$))/)).find(Boolean) || [])[1] ?? null;
 }
 function checkWidths(t, file, at) {
   let ok = true;
@@ -260,6 +272,7 @@ function decisionOf(line, ids, door) {
   }
   const [, kind, sha] = k;
   if (kind !== "answer-sq" && !sha) return `its ${kind} decision names no candidate sha; write \`${kind} <sha>: <what>\` for the candidate it accepts`;
+  if (kind === "answer-sq" && sha) return "its answer-sq decision names a candidate sha; an answer covers no candidate, so write `answer-sq: <what>`";
   if (!validTime(`${m[1]} 00:00`)) return `its User decision line has the impossible date ${m[1]}`;
   const delegate = (m[2].match(/^(.+?) \(delegated by /) || [])[1];
   if (delegate) {
@@ -270,7 +283,7 @@ function decisionOf(line, ids, door) {
     if (m[1] > d.until) return `"${delegate}" signs a decision dated ${m[1]}, after its delegation ended (until ${d.until})`;
     if (kind === "accept-candidate" && door === "one-way") return `"${delegate}" accepts a one-way-door candidate; only the Decision owner accepts one`;
   }
-  return { kind, sha: sha ?? null };
+  return { kind, sha: sha ?? null, what: m[3].replace(/^[a-z-]+(?:\s+[0-9a-f]{7,40})?\s*:\s*/, "") };
 }
 
 function checkFolder(fs, folder, ids, range) {
@@ -281,10 +294,10 @@ function checkFolder(fs, folder, ids, range) {
   const advise = (file, line, msg) => A.push(`${folder}/${file}${line ? `:${line}` : ""}: ${msg}`);
   const index = fs.read(`${folder}/index.md`) ?? "";
   const files = fs.list(folder).filter((e) => !e.dir).map((e) => e.name).sort();
+  const byRun = (a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix;
 
   // Tickets table
-  const ixTables = tables(index.split("\n"));
-  const tts = ixTables.filter((t) => t.header.includes("done"));
+  const tts = ticketsTables(index);
   const tt = tts[0];
   const rows = [];
   if (!tt) at("index.md", 0, "no tickets table with columns # | Ticket | Blocked by | Door | Done");
@@ -306,14 +319,8 @@ function checkFolder(fs, folder, ids, range) {
           file = null;
         }
         // Door: the index cell, else the `Door:` field in the ticket's Risk section; unknown counts as one-way.
-        const doorRe = /^(one-way|two-way)(?:\s*\([^)]*\))?$/;
-        let door = (col(r, "door").trim().toLowerCase().match(doorRe) || [])[1];
-        if (!door) {
-          const risk = section((file ? fs.read(`${folder}/${file}`) : null) ?? "", "Risk");
-          const fromTicket = risk?.body.map((l) => l.match(/^Door:[ \t]*(one-way|two-way)(?:[ \t]*\([^)]*\))?(?=[ \t]*(?:·|$))/)).find(Boolean);
-          if (fromTicket) door = fromTicket[1];
-          else { at("index.md", r.line, `row ${num}: Door "${col(r, "door")}" is not one-way or two-way, and the ticket file has no \`Door: one-way | two-way\` line; treated as one-way`); door = "one-way"; }
-        }
+        let door = doorOf(col(r, "door"), file ? fs.read(`${folder}/${file}`) : null);
+        if (!door) { at("index.md", r.line, `row ${num}: Door "${col(r, "door")}" is not one-way or two-way, and the ticket file has no \`Door: one-way | two-way\` line; treated as one-way`); door = "one-way"; }
         rows.push({ num, line: r.line, file, door, done: doneCell === "[x]", review: num.endsWith("R") });
       }
     }
@@ -371,6 +378,11 @@ function checkFolder(fs, folder, ids, range) {
       : posix.dirname(tp) === posix.normalize(folder).replace(/\/+$/, "") ? posix.basename(tp) : v.ticketPath;
     verify.push(v);
     if (!v.run) at(name, 0, "no valid `Run: <YYYY-MM-DD HH:MM>` in the header; reruns cannot be ordered without it");
+    // A record is named after what it holds: its Mode, and the candidate it verifies.
+    const modeLine = (text.match(/^Mode:[ \t]*([^\s·]*)/m) || [])[1];
+    if (!v.mode) at(name, 0, modeLine ? `Mode "${modeLine}" is not verification or self-check` : "no `Mode:` line; write `Mode: verification` or `Mode: self-check`");
+    else if (v.mode !== m[3]) at(name, 0, `its file name says ${m[3]}, but its Mode is ${v.mode}; name the file after its Mode`);
+    if (v.candidate && !v.candidate.startsWith(m[2])) at(name, 0, `its file name gives candidate ${m[2]}, but its Candidate is ${v.candidate.slice(0, 12)}; name the record after the candidate it verifies`);
     const overallCount = (text.match(/^Overall:/gm) ?? []).length;
     if (overallCount > 1) { at(name, 0, `has ${overallCount} \`Overall:\` lines; keep exactly one`); v.overall = `(${overallCount} Overall lines)`; }
     else if (v.overall === null) at(name, 0, `no \`Overall:\` line; end the record with \`Overall: <${OVERALL.join(" | ")}>\``);
@@ -457,8 +469,8 @@ function checkFolder(fs, folder, ids, range) {
         reviewNeed("reviewer not independent");
       } else if (v.candidate && !v.candidate.startsWith(read)) {
         reviewNeed(`the independent review read ${read}, not this record's candidate ${short(v.candidate)}`);
-      } else if (!/^none$/i.test(f["must-fix"])) reviewNeed(`the independent review lists must-fix: ${f["must-fix"]}`, "accept-limitation");
-      else reviewOk = true;
+      } else if (!/^none$/i.test(f["must-fix"])) { reviewNeed(`the independent review lists must-fix: ${f["must-fix"]}`, "accept-limitation"); v.reviewFound = f["must-fix"]; }
+      else { reviewOk = true; v.reviewClean = true; }
     }
     if (waivers.length === 1) {
       const w = waivers[0].match(/^Independent review waived: (\d{4}-\d{2}-\d{2}) (.+?): (\S.*)$/);
@@ -475,12 +487,24 @@ function checkFolder(fs, folder, ids, range) {
     if (v.axes !== "both") needs.unshift({ why: `Axes is ${v.axes ?? "missing"}`, cover: null });
     if (v.mode !== "verification") needs.unshift({ why: `Mode is ${v.mode ?? "missing"}`, cover: null });
     if (stored && oneWay(v.num) && !reviewOk && !waiverOk && !reviewIssue) need("one-way door that changes stored data, with no `Independent review:` or `Independent review waived:` line", "waive-review");
-    const reasons = needs.map((x) => x.why);
-    if (reasons.length && /^ready for ship\b/i.test(v.overall ?? "")) at(name, 0, `Overall says ready for ship, but ${reasons.join("; ")}`);
+    v.needs = needs;
+  }
+  for (const v of verify) {
+    // A must-fix an independent review listed for a candidate stays open in that candidate's later records until a
+    // new review of it lists none, the owner accepts the limitation, or a new candidate is verified; a waiver or a
+    // record without a review does not clear it.
+    if (!v.reviewClean && !v.reviewFound && v.candidate && v.run) {
+      const before = verify.filter((y) => y !== v && y.num === v.num && y.candidate === v.candidate && y.run && byRun(y, v) < 0).sort(byRun);
+      const cleared = before.filter((y) => y.reviewClean).at(-1);
+      for (const x of before.filter((y) => y.reviewFound && (!cleared || byRun(cleared, y) < 0))) {
+        v.needs.push({ why: `${x.name}'s independent review of this candidate lists must-fix: ${x.reviewFound}`, cover: "accept-limitation" });
+      }
+    }
+    const reasons = v.needs.map((x) => x.why);
+    if (reasons.length && /^ready for ship\b/i.test(v.overall ?? "")) at(v.name, 0, `Overall says ready for ship, but ${reasons.join("; ")}`);
     v.notReady = reasons.length ? reasons.join("; ") : v.overall !== "ready for ship" ? `Overall is "${(v.overall ?? "missing").slice(0, 40)}"` : null;
     // The Overall word itself also needs its cover; a partial run or a self-check needs a new verify run.
-    if (v.overall !== "ready for ship") needs.push({ why: `Overall is "${(v.overall ?? "missing").slice(0, 40)}"`, cover: OVERALL_COVER[v.overall] ?? null });
-    v.needs = needs;
+    if (v.overall !== "ready for ship") v.needs.push({ why: `Overall is "${(v.overall ?? "missing").slice(0, 40)}"`, cover: OVERALL_COVER[v.overall] ?? null });
   }
 
   // Ship notes (NN-ship-<sha>.md), associated only by their declared `Tickets: NN, NN` field
@@ -515,6 +539,14 @@ function checkFolder(fs, folder, ids, range) {
     });
     // The verify records its Head line cites (`Verify records: NN <record file>`) bind the note to their candidates.
     const cited = heads.length === 1 ? [...heads[0].matchAll(/\b(\d{2})-verify-([0-9a-f]{7,40})-(?:verification|self-check)(?:-\d+)?\.md\b/g)].map((m) => ({ num: m[1], sha: m[2], name: m[0] })) : [];
+    for (const c of cited) {
+      if (!verify.some((x) => x.name === c.name)) at(n, 0, `cites ${c.name}, which is not a verify record in this folder; cite the record the note was written from`);
+      else if (!tickets.includes(c.num)) at(n, 0, `cites ${c.name}, but its Tickets field does not name ticket ${c.num}`);
+    }
+    for (const t of new Set(cited.map((c) => c.num))) {
+      const cands = new Set(cited.filter((c) => c.num === t).map((c) => verify.find((x) => x.name === c.name)?.candidate).filter(Boolean));
+      if (cands.size > 1) at(n, 0, `cites records of ${cands.size} candidates for ticket ${t}; a note is about one candidate per ticket`);
+    }
     return { name: n, tickets, open, cited };
   });
 
@@ -522,10 +554,18 @@ function checkFolder(fs, folder, ids, range) {
   // the ticket's newest candidate, then that candidate's latest Mode verification record (else its latest
   // record). Without --head the newest candidate is the latest record's, and verifying an older candidate
   // again after another one is stale; with --head it is the newest verified candidate in head's history.
-  const byRun = (a, b) => a.run.localeCompare(b.run) || a.suffix - b.suffix;
+  // The latest of some records by Run time, then rerun number: { rec }, or { problem } when the top two tie.
+  const latest = (recs) => {
+    const sorted = recs.slice().sort(byRun);
+    const top = sorted.at(-1);
+    const tie = sorted.filter((v) => v !== top && v.run === top.run && v.suffix === top.suffix);
+    return tie.length ? { problem: `its latest verify record is ambiguous (${[top, ...tie].map((v) => v.name).join(", ")} share Run time and rerun number)` } : { rec: top };
+  };
+  // The record a candidate is judged by: its latest Mode verification record, else its latest record.
   const latestOf = (recs, cand) => {
-    const same = recs.filter((v) => v.candidate === cand).sort(byRun);
-    return same.filter((v) => v.mode === "verification").at(-1) ?? same.at(-1);
+    const same = recs.filter((v) => v.candidate === cand);
+    const ver = same.filter((v) => v.mode === "verification");
+    return latest(ver.length ? ver : same);
   };
   const anc = range ? (a, b) => { try { range.git(["merge-base", "--is-ancestor", a, b]); return true; } catch { return false; } } : null;
   const applicable = new Map();
@@ -550,23 +590,40 @@ function checkFolder(fs, folder, ids, range) {
       }
       // The newest candidate in head's history counts (a later run on an older commit does not replace it).
       const top = shas.find((x) => !shas.some((y) => y !== x && anc(x, y)));
-      if (top) pick = { rec: latestOf(recs, top), candidate: top };
+      if (top) { const l = latestOf(recs, top); pick = l.problem ? l : { rec: l.rec, candidate: top }; }
       else {
         for (const u of unusable) at("index.md", r.line, u);
         pick = { problem: `none of its verification records is for a candidate in --head ${range.label}'s history`, quiet: unusable.length > 0 };
       }
     } else {
       const sorted = recs.slice().sort(byRun);
-      const latest = sorted.at(-1);
-      const tie = sorted.filter((v) => v !== latest && v.run === latest.run && v.suffix === latest.suffix);
-      const first = sorted.findIndex((v) => v.candidate === latest.candidate);
-      const between = sorted.slice(first).find((v) => v.candidate !== latest.candidate);
-      if (tie.length) pick = { problem: `its latest verify record is ambiguous (${[latest, ...tie].map((v) => v.name).join(", ")} share Run time and rerun number)` };
-      else if (!latest.candidate) pick = { problem: `its latest verify record ${latest.name} has no \`Candidate: <full 40-character sha>\`, so no candidate can be bound` };
-      else if (between) pick = { problem: `its latest verify record ${latest.name} verifies candidate ${short(latest.candidate)} again after ${between.name} verified ${between.candidate ? `candidate ${short(between.candidate)}` : "another candidate"}; verify the newest candidate, or pass --head so the newest candidate in its history counts` };
-      else pick = { rec: latestOf(recs, latest.candidate), candidate: latest.candidate };
+      const { rec: last, problem } = latest(recs);
+      const between = last && sorted.slice(sorted.findIndex((v) => v.candidate === last.candidate)).find((v) => v.candidate !== last.candidate);
+      if (problem) pick = { problem };
+      else if (!last.candidate) pick = { problem: `its latest verify record ${last.name} has no \`Candidate: <full 40-character sha>\`, so no candidate can be bound` };
+      else if (between) pick = { problem: `its latest verify record ${last.name} verifies candidate ${short(last.candidate)} again after ${between.name} verified ${between.candidate ? `candidate ${short(between.candidate)}` : "another candidate"}; verify the newest candidate, or pass --head so the newest candidate in its history counts` };
+      else { const l = latestOf(recs, last.candidate); pick = l.problem ? l : { rec: l.rec, candidate: last.candidate }; }
     }
     applicable.set(r.num, { ...pick, records: recs.length });
+  }
+
+  // Every ticket's `User decision:` lines, read once (only its own `## Record` counts) and checked whether or not its
+  // row is ticked, since the index may cite them; Done and A1 read only the valid ones.
+  const decided = new Map();
+  for (const r of rows) {
+    const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
+    if (text === null) continue;
+    const dls = (section(text, "Record")?.body ?? []).filter((l) => DECISION.test(l));
+    const stray = text.split("\n").filter((l) => DECISION.test(l)).length - dls.length;
+    if (stray > 0) at(r.file, 0, `has ${stray} \`User decision:\` line(s) outside its \`## Record\` section; they do not count`);
+    const valid = [];
+    let invalid = false;
+    for (const dl of dls) {
+      const d = decisionOf(dl, ids, r.door);
+      if (typeof d !== "string") valid.push(d);
+      else { invalid = true; at("index.md", r.line, `row ${r.num}${r.done ? " is ticked, but" : ":"} ${d}`); }
+    }
+    decided.set(r.num, { valid, invalid });
   }
 
   // C6 Done: a ticked implementing row needs its applicable record ready for ship, or decisions for that same
@@ -576,16 +633,7 @@ function checkFolder(fs, folder, ids, range) {
     const where = (msg) => at("index.md", r.line, `row ${r.num} is ticked, but ${msg}`);
     const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
     if (text === null) { where(r.file ? `its ticket file ${r.file} is missing` : "it has no link to its own ticket file, so no decision can count"); continue; }
-    // Only User decision lines in this ticket's own `## Record` section count.
-    const dls = (section(text, "Record")?.body ?? []).filter((l) => DECISION.test(l));
-    const stray = text.split("\n").filter((l) => DECISION.test(l)).length - dls.length;
-    if (stray > 0) at(r.file, 0, `has ${stray} \`User decision:\` line(s) outside its \`## Record\` section; they do not count`);
-    const decisions = [];
-    let invalid = false;
-    for (const dl of dls) {
-      const d = decisionOf(dl, ids, r.door);
-      if (typeof d === "string") { where(d); invalid = true; } else decisions.push(d);
-    }
+    const { valid: decisions, invalid } = decided.get(r.num);
     const pick = applicable.get(r.num);
     if (pick.problem) { if (!pick.quiet) where(pick.problem); continue; }
     if (invalid) continue; // fix the decision line first
@@ -599,10 +647,11 @@ function checkFolder(fs, folder, ids, range) {
         : `it needs ${kinds.map((k) => `\`${k} ${short(candidate)}\``).join(" and ")} from ${kinds.some((k) => OWNER_ONLY.has(k)) ? "the Decision owner" : "the Decision owner or a delegate granted it"}`;
       where(`its latest verify record ${rec.name} is not ready for ship (${rec.notReady}); ${hint}`);
     }
-    // A ship note counts against the candidate unless every record it cites for this ticket is another candidate's.
+    // A ship note counts against the candidate unless every record it cites for this ticket exists and is another
+    // candidate's: a citation that names no record proves nothing about which candidate the note is about.
     const about = (s) => {
-      const cites = s.cited.filter((c) => c.num === r.num);
-      return !cites.length || cites.some((c) => { const v = verify.find((x) => x.name === c.name); return v?.candidate ? v.candidate === candidate : candidate.startsWith(c.sha); });
+      const cites = s.cited.filter((c) => c.num === r.num).map((c) => verify.find((x) => x.name === c.name));
+      return !cites.length || cites.some((v) => !v?.candidate || v.candidate === candidate);
     };
     for (const s of ships.filter((x) => x.open && x.tickets.includes(r.num) && about(x))) {
       if (!covered("accept-limitation")) where(`ship note ${s.name} lists an open must-fix; only the Decision owner's \`accept-limitation ${short(candidate)}\` decision accepts it`);
@@ -715,9 +764,8 @@ function checkFolder(fs, folder, ids, range) {
   }
   // A1: a spec OQn answered by an answer-sq decision has a row citing the ticket (its file name or "NN Record").
   for (const r of rows) {
-    const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
-    if (text === null) continue;
-    const oqs = new Set((section(text, "Record")?.body ?? []).filter((l) => DECISION.test(l) && /:\s*answer-sq\s*:/.test(l)).flatMap((l) => sqKeys(l, verify)).filter((k) => k.startsWith("spec OQ")));
+    const answers = (decided.get(r.num)?.valid ?? []).filter((d) => d.kind === "answer-sq");
+    const oqs = new Set(answers.flatMap((d) => sqKeys(d.what, verify)).filter((k) => k.startsWith("spec OQ")));
     for (const key of oqs) {
       const row = sqRows?.find((x) => unquote(x.cells[qCol]).toLowerCase() === key.toLowerCase());
       const cites = row?.cells.some((x) => x.includes(r.file) || new RegExp(`\\b${r.num} Records?\\b`).test(x));
@@ -741,32 +789,96 @@ function checkFolder(fs, folder, ids, range) {
     const prefix = `${posix.normalize(folder).replace(/\/+$/, "")}/`;
     // A feedback record beside the spec folder may get its Fixed: line in the record commit (feedback skill).
     const feedbackRecord = (p) => posix.dirname(p) === posix.dirname(prefix.slice(0, -1)) && /^\d{8}-feedback(?:-\d+)?\.md$/.test(posix.basename(p));
-    for (const c of newest) {
-      const bad = new Map();
-      for (const line of range.git(["rev-list", "--parents", `${c}..${range.head}`]).split("\n").filter(Boolean)) {
-        const [commit, ...parents] = line.split(" ");
-        // A merge is compared with its candidate-side parent, so code from the other side or a conflict resolution shows.
-        const base = parents.length > 1 ? (parents.find((p) => p === c || anc(c, p)) ?? parents[0]) : parents[0];
-        const names = range.git(["diff-tree", "-r", "-z", "--no-renames", "--name-only", "--no-commit-id", ...(base ? [base, commit] : ["--root", commit])]).split("\0").filter(Boolean);
-        const fl = names.filter((p) => !p.startsWith(prefix) && !feedbackRecord(p));
-        if (fl.length) bad.set(commit, fl);
+    // The commits after candidate c that change files outside this folder (bad: commit -> files), and each commit's
+    // children, so a row can be followed from its candidate to the commit that ticks it.
+    const histories = new Map();
+    const after = (c) => {
+      if (!histories.has(c)) {
+        const bad = new Map();
+        const children = new Map();
+        for (const line of range.git(["rev-list", "--parents", `${c}..${range.head}`]).split("\n").filter(Boolean)) {
+          const [commit, ...parents] = line.split(" ");
+          for (const p of parents) children.set(p, [...(children.get(p) ?? []), commit]);
+          // A merge is compared with its candidate-side parent, so code from the other side or a conflict resolution shows.
+          const base = parents.length > 1 ? (parents.find((p) => p === c || anc(c, p)) ?? parents[0]) : parents[0];
+          const names = range.git(["diff-tree", "-r", "-z", "--no-renames", "--name-only", "--no-commit-id", ...(base ? [base, commit] : ["--root", commit])]).split("\0").filter(Boolean);
+          const fl = names.filter((p) => !p.startsWith(prefix) && !feedbackRecord(p));
+          if (fl.length) bad.set(commit, fl);
+        }
+        histories.set(c, { bad, children });
       }
-      for (const [k, fl] of bad) at("index.md", 0, `--head ${range.label}: commit ${k.slice(0, 12)} after ticket ${full.get(c).join(", ")}'s verified candidate ${c.slice(0, 12)} changes ${fl.slice(0, 3).join(", ")}${fl.length > 3 ? ` and ${fl.length - 3} more` : ""}, outside ${prefix}; only record commits (this folder, or a feedback record beside it) may follow the candidate, so rerun verify on the new candidate`);
+      return histories.get(c);
+    };
+    // The rows the index ticks at a commit (none when it has no index there).
+    const tickedAt = new Map();
+    const tickedIn = (commit) => {
+      if (!tickedAt.has(commit)) {
+        let text = null;
+        try { text = range.git(["show", `${commit}:${prefix}index.md`]); } catch { /* no index at that commit */ }
+        const t = text === null ? [] : ticketsTables(prep(text));
+        tickedAt.set(commit, new Set(t.length === 1 ? tableRows(t[0]).filter((x) => x.done).map((x) => x.num) : []));
+      }
+      return tickedAt.get(commit);
+    };
+    const report = (k, nums, c, fl) => at("index.md", 0, `--head ${range.label}: commit ${k.slice(0, 12)} after ticket ${nums.join(", ")}'s verified candidate ${c.slice(0, 12)} changes ${fl.slice(0, 3).join(", ")}${fl.length > 3 ? ` and ${fl.length - 3} more` : ""}, outside ${prefix}; only record commits (this folder, or a feedback record beside it) may follow the candidate, so rerun verify on the new candidate`);
+    for (const c of newest) for (const [k, fl] of after(c).bad) report(k, full.get(c), c, fl);
+    // A ticked row whose candidate is older than the newest is checked from its own candidate too. It was closed
+    // when a commit reached from the candidate through record commits alone ticks it; otherwise each change on the
+    // way is reported, so tickets ticked together cannot hide a stale one, and later work does not reopen a ticket.
+    for (const r of rows.filter((x) => x.done && !x.review)) {
+      const c = applicable.get(r.num)?.candidate;
+      if (!c || newest.includes(c)) continue;
+      const { bad, children } = after(c);
+      if (!bad.size) continue;
+      const seen = new Set();
+      const queue = [c];
+      const changes = new Set();
+      let closed = false;
+      while (queue.length && !closed) {
+        const k = queue.shift();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        closed = tickedIn(k).has(r.num);
+        for (const ch of children.get(k) ?? []) (bad.has(ch) ? changes.add(ch) : queue.push(ch));
+      }
+      if (!closed) for (const k of changes) report(k, [r.num], c, bad.get(k));
     }
   }
   return { problems: P, advisories: A };
 }
 
-// A closed folder carries one `Frozen: <YYYY-MM-DD>` line in its index, added after its last implementing row
-// is ticked; the check then reports it and never reads it again, so later check upgrades cannot break it.
+// A closed folder carries one `Frozen: <YYYY-MM-DD>` line in its index: { date }, { problem }, or null.
 function frozenOf(index) {
   const lines = [...index.matchAll(/^Frozen:[ \t]*(.*?)[ \t]*$/gm)].map((m) => m[1]);
   if (!lines.length) return null;
   if (lines.length > 1) return { problem: `has ${lines.length} \`Frozen:\` lines; keep exactly one` };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lines[0]) || !validTime(`${lines[0]} 00:00`)) return { problem: `\`Frozen: ${lines[0]}\` is not \`Frozen: <YYYY-MM-DD>\`` };
-  const rows = [...index.matchAll(/^\|\s*(\d{2})\s*\|.*\|\s*\[ \]\s*\|?\s*$/gm)].map((m) => m[1]);
-  if (rows.length) return { problem: `is Frozen, but implementing row(s) ${rows.join(", ")} are unticked; freeze a folder only once its last implementing row is ticked` };
   return { date: lines[0] };
+}
+
+// What a frozen folder still owes before it counts as closed, read with the check's own table parser: one tickets
+// table, every row ticked, and, in an older format (whose records this check cannot read), the Decision owner's
+// `Manual check:` line on every one-way review row.
+function owedByFrozen(fs, folder, index, ids, older) {
+  const tts = ticketsTables(index);
+  if (tts.length !== 1) return [tts.length ? `is Frozen, but has ${tts.length} tickets tables; keep exactly one` : "is Frozen, but has no tickets table (# | Ticket | Blocked by | Door | Done)"];
+  if (!tts[0].header.includes("#")) return ["is Frozen, but its tickets table has no # column"];
+  const rows = tableRows(tts[0]);
+  const open = rows.filter((x) => !x.done).map((x) => x.num);
+  if (!rows.length) return ["is Frozen, but its tickets table has no rows"];
+  if (open.length) return [`is Frozen, but row(s) ${open.join(", ")} are unticked; freeze a folder only once every row is ticked`];
+  if (!older) return [];
+  const owner = ids.owners.length === 1 ? ids.owners[0] : null;
+  const col = (r, c) => r.cells[tts[0].header.indexOf(c)];
+  const out = [];
+  for (const r of rows.filter((x) => /^\d{2}R$/.test(x.num))) {
+    const file = (col(r, "ticket")?.match(/\]\(([^)]+)\)/) || [])[1];
+    const text = file ? fs.read(`${folder}/${file}`) : null;
+    if ((doorOf(col(r, "door"), text) ?? "one-way") !== "one-way") continue;
+    const signed = (section(text ?? "", "Record")?.body ?? []).some((l) => (l.match(/^\s*(?:[-*]\s+)?Manual check:\s*\d{4}-\d{2}-\d{2} (.+?): \S/) || [])[1] === owner);
+    if (!signed || !owner) out.push(`is Frozen, but one-way review row ${r.num} has no \`Manual check:\` line from the Decision owner${owner ? ` "${owner}"` : " (AGENTS.md names none)"}`);
+  }
+  return out;
 }
 
 function taskRecordsPointer(agents) {
@@ -791,9 +903,20 @@ function main() {
   const root = raw && posix.normalize(raw).replace(/\/+$/, "");
   if (!root || /^none$/i.test(root)) throw new UsageError("no task-record folder: pass --records, or set the AGENTS.md Task records pointer");
   if (fs.type(root) !== "dir") throw new UsageError(`${root} is not a folder${o.rev ? ` at ${o.rev}` : ""}`);
-  const folders = fs.type(`${root}/index.md`) === "file" ? [root]
-    : fs.list(root).filter((e) => e.dir && fs.type(`${root}/${e.name}/index.md`) === "file").map((e) => `${root}/${e.name}`);
-  if (!folders.length) throw new UsageError(`no index.md in ${root} or its subfolders`);
+  const isSpec = fs.type(`${root}/index.md`) === "file";
+  const entries = isSpec ? [] : fs.list(root);
+  const folders = isSpec ? [root] : entries.filter((e) => e.dir && fs.type(`${root}/${e.name}/index.md`) === "file").map((e) => `${root}/${e.name}`);
+  if (!folders.length) {
+    // The lightweight path keeps one record per change directly in the Task records folder (verify's lightweight.md),
+    // so light records alone pass; a subfolder with ticket or record files but no index.md is a lost index.
+    const lost = entries.filter((e) => e.dir && fs.list(`${root}/${e.name}`).some((x) => !x.dir && /^\d{2}R?-.+\.md$/.test(x.name))).map((e) => `${root}/${e.name}`);
+    const lights = entries.filter((e) => !e.dir && /^\d{8}-light-.+\.md$/.test(e.name)).length;
+    for (const l of lost) console.log(`error: ${l}: has ticket or record files but no index.md; restore its index, or move the files out of the Task records folder`);
+    if (lost.length) { console.log(`\ncheck-records: ${lost.length} problem(s) in 0 spec folder(s) checked, under ${root}${fs.label ? ` at ${fs.label}` : ""}. FAIL`); return 1; }
+    if (!lights) throw new UsageError(`no index.md in ${root} or its subfolders`);
+    console.log(`check-records: 0 spec folder(s) checked under ${root}${fs.label ? ` at ${fs.label}` : ""}; ${lights} light record(s), which this check does not read. OK`);
+    return 0;
+  }
   const ids = identities(agents);
   let range = null;
   if (o.head) {
@@ -802,24 +925,34 @@ function main() {
     try { head = git(["rev-parse", "--verify", "--quiet", `${o.head}^{commit}`]).trim(); } catch { throw new UsageError(`--head revision ${o.head} not found in ${o.repo}`); }
     range = { git, head, label: `${o.head} (${head.slice(0, 12)})` };
   }
-  // Only folders written in the current record format are checked; older ones are reported as legacy.
+  // Folders in the current record format are checked, frozen or not (Frozen takes effect once a later check reads a
+  // newer format). An older folder is not checked: frozen, it is reported once its closure holds; otherwise it fails.
   const current = [];
   const problems = [];
   let frozen = 0;
+  let legacy = 0;
   for (const f of folders) {
     const index = fs.read(`${f}/index.md`) ?? "";
     const formats = [...index.matchAll(/^Record format:[ \t]*(\S*)[ \t]*$/gm)].map((m) => m[1]);
     const fz = frozenOf(index);
+    const older = !formats.length || (/^\d+$/.test(formats[0]) && Number(formats[0]) < Number(RECORD_FORMAT));
     if (formats.length > 1) problems.push(`${f}/index.md: has ${formats.length} \`Record format:\` lines; keep exactly one`);
     else if (fz?.problem) problems.push(`${f}/index.md: ${fz.problem}`);
-    else if (fz) { frozen++; console.log(`frozen, not checked: ${f} (Frozen: ${fz.date})`); }
-    else if (formats[0] === RECORD_FORMAT) current.push(f);
-    else if (formats.length && !(/^\d+$/.test(formats[0]) && Number(formats[0]) < Number(RECORD_FORMAT))) problems.push(`${f}/index.md: Record format "${formats[0]}" is not one this check knows; write \`Record format: ${RECORD_FORMAT}\``);
-    else console.log(`legacy, not checked: ${f} (${formats.length ? `Record format: ${formats[0]}` : "no \`Record format:\` line"}; this check reads Record format ${RECORD_FORMAT})`);
+    else if (formats[0] === RECORD_FORMAT) {
+      current.push(f);
+      if (fz) problems.push(...owedByFrozen(fs, f, index, ids, false).map((p) => `${f}/index.md: ${p}`));
+    } else if (!older) problems.push(`${f}/index.md: Record format "${formats[0]}" is not one this check knows; write \`Record format: ${RECORD_FORMAT}\``);
+    else if (fz) {
+      const owed = owedByFrozen(fs, f, index, ids, true);
+      if (owed.length) problems.push(...owed.map((p) => `${f}/index.md: ${p}`));
+      else { frozen++; console.log(`frozen, not checked: ${f} (Frozen: ${fz.date}; ${formats.length ? `Record format: ${formats[0]}` : "no Record format line"})`); }
+    } else {
+      legacy++;
+      problems.push(`${f}/index.md: ${formats.length ? `Record format ${formats[0]}` : "an index with no `Record format:` line"} is older than the ${RECORD_FORMAT} this check reads, so the folder is not checked; if it is closed, add \`Frozen: <YYYY-MM-DD>\` under that line, and while work goes on in it, check it with the record check of its own format`);
+    }
   }
   const advisories = [];
   for (const f of current) { const r = checkFolder(fs, f, ids, range); problems.push(...r.problems); advisories.push(...r.advisories); }
-  const legacy = folders.length - current.length - frozen;
   const where = `${current.length} spec folder(s) checked${legacy ? `, ${legacy} legacy not checked` : ""}${frozen ? `, ${frozen} frozen not checked` : ""}, under ${root}${fs.label ? ` at ${fs.label}` : ""}${range ? `, head ${range.label}` : ""}`;
   const advised = advisories.length ? ` (${advisories.length} advisory line(s) above; they do not fail the check)` : "";
   // Advisory lines never change the exit code.
@@ -829,7 +962,8 @@ function main() {
     console.log(`\ncheck-records: ${problems.length} problem(s) in ${where}${advised}. FAIL`);
     return 1;
   }
-  console.log(`check-records: ${where}: records complete, every ticked row has a ready verify record or decisions covering its candidate${advised}. OK`);
+  if (!current.length) console.log(`check-records: ${where}: no folder in Record format ${RECORD_FORMAT}; only each frozen folder's closure (one tickets table, every row ticked, the owner's one-way manual checks) was read${advised}. OK`);
+  else console.log(`check-records: ${where}: records complete, every ticked row has a ready verify record or decisions covering its candidate${advised}. OK`);
   return 0;
 }
 

@@ -70,3 +70,12 @@ test("preflight.md names the options preflight.mjs has", () => {
     assert.ok(doc.includes(opt), `preflight.md names ${opt}`);
   }
 });
+
+// Fix round 1 (stabilize-codex-review.md, MUST-FIX 9): whether a stored-data ticket gets a probe is decided in one
+// place, ticket-checks check 10 (which takes low stakes from verify's stored-state.md); the ticket template points there.
+test("the ticket template's probe line defers to ticket-checks check 10, which reads the stakes from stored-state.md", () => {
+  const probe = read("skills/break-down/references/ticket-file.md").split("\n").find((l) => l.includes("- Probe:"));
+  assert.match(probe, /\]\(ticket-checks\.md\)/);
+  const check10 = read("skills/break-down/references/ticket-checks.md").split("\n").find((l) => l.startsWith("10. "));
+  assert.match(check10, /\]\(\.\.\/\.\.\/verify\/references\/stored-state\.md\)/);
+});
