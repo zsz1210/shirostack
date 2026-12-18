@@ -4,24 +4,58 @@ shirostack is my own AI engineering workflow (codename: shirokuma).
 
 It uses [Workkeel](https://github.com/zsz1210/workkeel) for task coordination (contracts, handoff, review, acceptance) and adds the steps Workkeel does not cover.
 
+## Workflow
+
+Work moves through these steps in order:
+
+setup-project -> grill -> break-down -> build -> verify -> ship -> feedback -> retro
+
+`build` is the plain implementation step; it is not a shirostack skill. `setup-project` runs once per project, and rerunning it refreshes the setup.
+
+Two supporting skills are used across the workflow rather than at one step:
+
+- `review-evidence` applies whenever review findings are written or a review is recorded as passing.
+- `write-skill` applies whenever a skill (SKILL.md), AGENTS.md or CLAUDE.md is created, edited or reviewed.
+
 ## Skills
 
-| Skill | What it does |
-| --- | --- |
-| [`break-down`](skills/break-down/SKILL.md) | Break down (拆解), user-invoked: splits an approved spec into vertical-slice tickets, each with its own acceptance checks, Blocked by, and door and blast radius; confirms the list with me in one round, then writes an index and one file per ticket where the project keeps task records. The index defines Done: a ticket is ticked only on its newest candidate's ready-for-ship verify record with no open must-fix in a ship note, or on `User decision:` lines for that candidate whose kinds cover what the record lacks (only the AGENTS.md `Decision owner:` accepts a fail or must-fix; a `Decision delegate:` signs only the kinds granted to it, until its date); it also carries verify's open spec questions, and whoever ticks updates the frontier. Runs after `grill`; does not implement or dispatch. Draws on Matt Pocock's [`to-tickets`](https://github.com/mattpocock/skills) and pstack's `sequence-verifiable-units` and `figure-it-out`. Sources in [docs/break-down-sources.md](docs/break-down-sources.md). |
-| [`feedback`](skills/feedback/SKILL.md) | Feedback (回饋), user-invoked: triages one batch of outside feedback after release (user reports, reviews, support messages, crash reports, analytics notes) into anonymized items, each with one category (bug / performance / feature request / question or feedback), a dedupe result, a shallow reproduction bound to a full sha (or not run with a reason), a suggested severity for bugs, and one status and route (needs decision / needs info / ready for grill / ready for break-down / no action); writes one feedback record where the project keeps task records, and on a rerun checks that fixed items are gone. Playtest reports someone else wrote count as outside feedback when I bring them as such; reproduction starts with verify's permission preflight. Runs after `ship`; read-only, never replies, opens or edits issues, or writes specs or tickets. Draws on Matt Pocock's [`triage`](https://github.com/mattpocock/skills) and pstack's `triage-issue-reports`. Sources in [docs/feedback-sources.md](docs/feedback-sources.md). |
-| [`grill`](skills/grill/SKILL.md) | Interview (訪談), user-invoked: interviews me before work starts until goal, scope and acceptance are settled, then drafts a spec where the project says specs go, and marks it approved once I approve it. Sources in [docs/grill-sources.md](docs/grill-sources.md). |
-| [`retro`](skills/retro/SKILL.md) | Write back rules (寫回規則), stage 8, user-invoked: reads the development records of a period I name (closed tasks, verify, ship and feedback records, earlier retros; a session log only when I supply one), lists deduped incidents with their sources and record gaps, groups those seen in two different attempts into mistake classes, and lists severe one-offs apart; checks existing guardrails first, then picks the highest fix level per class (architecture, types, lint or CI check, behavior test, docs last) and writes one draft fix task per class whose check goes red on a past incident and green after the fix; on a rerun, follows up earlier proposals for recurrence and false blocks. Writes one retrospective record where the project keeps task records; runs after `feedback`; read-only, never changes code, checks or skills, or opens tasks. Draws on Matt Pocock's [`retro`](https://github.com/mattpocock/skills) and pstack's `correct`. Sources in [docs/retro-sources.md](docs/retro-sources.md). |
-| [`review-evidence`](skills/review-evidence/SKILL.md) | Review (審查), model-invoked: classifies findings as must fix / consider / note / dismiss and requires every must-fix to carry a repro, observed vs expected, and the exact commit. Uses Workkeel's review levels and pstack `interrogate`'s rule that a finding counts only when a run proves it. |
-| [`setup-project`](skills/setup-project/SKILL.md) | Project setup (專案設定), user-invoked: explores a new or existing project, confirms findings with me in one round, then writes an AGENTS.md managed block with pointers (specs, glossary, ADRs, task records, conventions), a `GLOSSARY.md` and a measured quality baseline (header `Date · Commit · Working tree`, one row per gate step, no test counts). With my approval it copies the docs check [`check-docs.mjs`](skills/setup-project/scripts/check-docs.mjs) into the project as a gate step, so the AGENTS.md gate row and the baseline cannot drift from the gate. Task records is a folder: one subfolder per spec plus dated records. A Decisions section names me (`Decision owner:`) and any delegates for the record check. Runs once before `grill`; rerunning refreshes it. Draws on Matt Pocock's setup skill and pstack's `setup-pstack`. Sources in [docs/setup-project-sources.md](docs/setup-project-sources.md). |
-| [`ship`](skills/ship/SKILL.md) | Ship (出貨), user-invoked: drafts the merge-risk section of a PR description for one change at its exact head: whether it is a one-way or two-way door, its blast radius with one safety fact proved or marked unproven, the rollback and what is lost after it, and what to check before merge from the verification record, including open spec questions and the state of the independent-model review for one-way doors; its Head line lists the change's tickets so the record check finds PR-numbered notes. Starts with verify's permission preflight; its hand-back says a ticket with an open must-fix is ticked only with a `User decision:` line. Writes the draft to a file where the project keeps task records; runs after `verify`; read-only, never pushes, edits the PR or merges. Draws on Matt Pocock's [`pr`](https://github.com/mattpocock/skills) and pstack's `blast-radius`. Sources in [docs/ship-sources.md](docs/ship-sources.md). |
-| [`verify`](skills/verify/SKILL.md) | Verification (驗證), user-invoked: checks one finished ticket at an exact commit in a clean worktree, giving every acceptance criterion one verdict (pass / fail / inconclusive / not run) on the right surface, then checks scope and reruns the quality baseline for regressions; reports the spec and standards axes separately and writes one verification record per run where the project keeps task records. Starts with a permission preflight (a read-only runner records "read-only run" and continues); requires four stored-state paths (prior state, fail then retry, failed read then write, second writer) and, for a one-way door that changes stored data, an independent review by another model family or my recorded waiver before "ready for ship"; spec gaps go to a required Spec questions section routed to `grill`. A small two-way change with low stakes that stores nothing takes the lightweight path instead: one record with the gate, a diff check and the acceptance check, written by the session that made it, until it touches stored state, a public interface, auth, billing or permissions, or grows beyond its named files. The record check [`check-records.mjs`](skills/verify/scripts/check-records.mjs) enforces the record sections, the review line and break-down's Done rule. Runs after build, before ship; read-only, does not fix, tick or merge. Draws on Matt Pocock's [`code-review`](https://github.com/mattpocock/skills) and pstack's `verify-this`, `prove-it-works` and `blast-radius`. Sources in [docs/verify-sources.md](docs/verify-sources.md). |
-| [`write-skill`](skills/write-skill/SKILL.md) | Skill writing (撰寫 skill), model-invoked: used when creating, editing or reviewing a skill (SKILL.md), AGENTS.md or CLAUDE.md. Checks first whether existing skills can be composed instead, picks model- or user-invocation, and writes ordered steps that each end with a checkable "Done when", keeping situational content in `references/` and rationale in `docs/`. Runs the check script [`check-skill.mjs`](skills/write-skill/scripts/check-skill.mjs) (frontmatter, broken links, description budget, body and reference line limits, tool-name denylist) until it exits 0, then requires a trial run on one real task with the result recorded, plus a blind old-vs-new comparison for an important change. Sources in [docs/skill-writing-sources.md](docs/skill-writing-sources.md). |
+| Skill | What it does | Sources |
+| --- | --- | --- |
+| [`setup-project`](skills/setup-project/SKILL.md) | Explores a project and, after one round of confirmation, writes an AGENTS.md managed block with pointers (specs, glossary, ADRs, task records, conventions, decision owner), a `GLOSSARY.md` and a measured quality baseline. With my approval it adds the docs check [`check-docs.mjs`](skills/setup-project/scripts/check-docs.mjs) as a gate step so the gate row and the baseline cannot drift. | [docs/setup-project-sources.md](docs/setup-project-sources.md) |
+| [`grill`](skills/grill/SKILL.md) | Interviews me before work starts until goal, scope and acceptance are settled, then drafts a spec where the project says specs go and marks it approved once I approve it. | [docs/grill-sources.md](docs/grill-sources.md) |
+| [`break-down`](skills/break-down/SKILL.md) | Splits an approved spec into vertical-slice tickets, each with its own acceptance checks, Blocked by, and door and blast radius, and writes an index that defines when a ticket is Done. Does not implement or dispatch. | [docs/break-down-sources.md](docs/break-down-sources.md) |
+| [`verify`](skills/verify/SKILL.md) | Checks one finished ticket at an exact commit in a clean worktree, gives every acceptance criterion one verdict, reruns the quality baseline, and writes a verification record. Read-only: it does not fix, tick or merge. | [docs/verify-sources.md](docs/verify-sources.md) |
+| [`ship`](skills/ship/SKILL.md) | Drafts the merge-risk section of a PR description for one change at its exact head: door, blast radius, rollback, and what to check before merge. Read-only: it never pushes, edits the PR or merges. | [docs/ship-sources.md](docs/ship-sources.md) |
+| [`feedback`](skills/feedback/SKILL.md) | Triages one batch of outside feedback after release: classifies, dedupes and shallowly reproduces each anonymized item, then suggests where it goes next, in one feedback record. Read-only: it never replies, opens or edits issues, or writes specs or tickets. | [docs/feedback-sources.md](docs/feedback-sources.md) |
+| [`retro`](skills/retro/SKILL.md) | Reads the development records of a period I name, groups repeated mistakes into classes, picks the highest fix level per class, and writes one draft fix task per class in a retrospective record. Read-only: it never changes code, checks or skills, or opens tasks. | [docs/retro-sources.md](docs/retro-sources.md) |
+| [`review-evidence`](skills/review-evidence/SKILL.md) | Classifies review findings as must fix / consider / note / dismiss, and requires every must-fix to carry a repro, observed vs. expected, and the exact commit. | - |
+| [`write-skill`](skills/write-skill/SKILL.md) | Guides creating, editing or reviewing a skill, AGENTS.md or CLAUDE.md, and runs [`check-skill.mjs`](skills/write-skill/scripts/check-skill.mjs) until it exits 0, followed by a trial run on one real task. | [docs/skill-writing-sources.md](docs/skill-writing-sources.md) |
+
+## Full path vs. lightweight path
+
+A change takes the lightweight path only when all of these hold, settled before work starts:
+
+- It is a two-way door: reverting the commit restores the previous state.
+- The stakes are low: if it fails, I lose nothing a revert does not give back.
+- It writes no stored state, changes no public interface or data format, and touches no auth, billing or permissions.
+- It changes only the files it names up front, a handful at most.
+
+On the lightweight path, one light record with the gate, a diff check and the acceptance check replaces the spec, the tickets, the fresh-session verify and the ship note. The session that made the change may write and check that record.
+
+Everything else takes the full path: grill -> break-down -> build -> verify -> ship.
+
+A lightweight change re-escalates to the full path as soon as it touches stored state, a public interface or data format, auth, billing or permissions, or grows beyond its named files.
+
+Details: [skills/verify/references/lightweight.md](skills/verify/references/lightweight.md).
+
+## About the record check
+
+[`skills/verify/scripts/check-records.mjs`](skills/verify/scripts/check-records.mjs) is a structural sanity check against accidental omissions (a missing record, field, row or decision line). It is not an adversarial security boundary: records edited on purpose to satisfy it will pass. See [skills/verify/references/record-rules.md](skills/verify/references/record-rules.md).
+
+## Using with Workkeel
 
 Projects that use Workkeel paste [docs/templates/workkeel-agents-snippet.md](docs/templates/workkeel-agents-snippet.md) into their AGENTS.md so grill writes the spec as a Workkeel task contract.
 
 ## Planned
 
 - Move review-evidence's completeness rule (every must-fix has a repro, observed result, expected result and commit) into a fixed validator in Workkeel later; once it exists, the skill can shrink.
-
-The sources and rationale behind write-skill's rules are in [docs/skill-writing-sources.md](docs/skill-writing-sources.md).

@@ -1,5 +1,7 @@
 # verify sources
 
+> Design history: this file records the design rationale and history of verify. Current rules live in [skills/verify/SKILL.md](../skills/verify/SKILL.md); if the two differ, the skill wins.
+
 For human maintainers: this records where the method in [verify](../skills/verify/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
 
 1. Two axes in one skill (spec and standards), reported separately and never merged into one conclusion; every finding cites its source; the 12-smell baseline; repo standards override the baseline; review in a context that did not write the code; judgement findings do not converge between runs; parallel review subagents can recurse (one report saw more than 50 agents).

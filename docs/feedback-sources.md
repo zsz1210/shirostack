@@ -1,5 +1,7 @@
 # feedback sources
 
+> Design history: this file records the design rationale and history of feedback. Current rules live in [skills/feedback/SKILL.md](../skills/feedback/SKILL.md); if the two differ, the skill wins.
+
 For human maintainers: this records where the method in [feedback](../skills/feedback/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
 
 1. Triage is only for reports you did not create ("raw bug reports, incoming feature requests"); it recommends and then waits; reproduction is shallow on purpose ("It answers 'is this real, and roughly where does it live'"), with three outcomes (confirmed, failed to reproduce, not enough detail); triage is an "on-ramp" outside the main flow; previously rejected ideas live in `.out-of-scope/` and are matched by concept.
@@ -35,7 +37,7 @@ Not borrowed: Pocock triage's labelling, commenting and closing of issues; Benny
 All decisions below were approved by the user on 2026-12-15.
 
 - **A new skill, retro unchanged.** Following write-skill step 1: feedback reads outside reports about the product; retro reads closed task records about the development process. Inputs, outputs and timing differ (after release, triggered by real use, versus after tasks close). Pocock also keeps `triage` and `retro` apart. Rejected: (a) a step in retro (ties two stages together just before retro becomes the write-back-rules stage, and would push retro past 60 lines); (b) no skill, triage by hand each time (format drifts, nothing to dedupe or read back against).
-- **Name: feedback.** Matches the stage name 回饋 (feedback). Rejected: `triage` (common, but covers only classification, not routes or the record), `feedback-triage`.
+- **Name: feedback.** Matches the stage name feedback. Rejected: `triage` (common, but covers only classification, not routes or the record), `feedback-triage`.
 - **User-invoked.** Every route is the user's decision, as with grill, break-down, verify and ship. A model-invoked version would start reproducing before the user set the scope and could drift toward outward actions.
 - **Outside feedback only.** Users, reviews, support, crash reports and analytics notes. Problems an agent finds by operating the app itself are exploratory testing, closer to an extension of verify, and are left for later.
 - **Four categories.** bug, performance, feature request, question or feedback (Benny's set). Pocock's two would push performance problems and opinions into bug. When bug and feature request cannot be told apart, the item is needs decision rather than a forced guess.
@@ -73,7 +75,7 @@ When a project uses Workkeel, a feedback record can be an input to a later spec 
 | performance, question or feedback (as categories) | Borrowed from pstack Benny |
 | confident duplicate / possibly related / no match | Borrowed from pstack Benny |
 | ready for grill, ready for break-down, needs decision, no action | Our own coinage (adapted from Pocock's ready-for-agent and other states) |
-| read-back, the `<YYYYMMDD>-feedback.md` file name, the three severity definitions, "Done when", 回饋 (feedback) as a stage name | Our own coinage |
+| read-back, the `<YYYYMMDD>-feedback.md` file name, the three severity definitions, "Done when", feedback as a stage name | Our own coinage |
 
 ## Risks
 

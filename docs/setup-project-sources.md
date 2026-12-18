@@ -1,5 +1,7 @@
 # setup-project sources
 
+> Design history: this file records the design rationale and history of setup-project. Current rules live in [skills/setup-project/SKILL.md](../skills/setup-project/SKILL.md); if the two differ, the skill wins.
+
 For human maintainers: this records where the method in [setup-project](../skills/setup-project/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
 
 1. Explore, present, confirm, then write; one question per decision with a recommended answer; never overwrite existing files; one skill whose rerun replaces a separate verify mode.
@@ -51,7 +53,7 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 - **Flags before the script (second review).** `npm run --tag test build` and `npm run --help test` credited `test`, because unknown flags were skipped as if they took no value. Only `--silent`, `-s` and `--if-present` are now allowed before the script name; any other flag makes the command unsupported, because its arity decides which token is the script.
 - **Flags after the script (third review).** `npm run test --help` prints npm's usage and runs nothing, yet counted as `test`. A flag anywhere after the script name now makes the command unsupported, unless it comes after `--` (script arguments).
 - **Fourth review.** `npm test --help` counted as `test` because `npm test` skipped the flag scan; it is now unsupported like `npm run test --help`. Any number standing for tests fails Status (`pass (162)`, `pass (tests: 162)`), while dates (2026/12/17, 2026-12-17), which the old ratio rule rejected, pass. CRLF files and baseline rows without a trailing pipe are read.
-- **Fifth review.** Counts are found anywhere in the Status cell (`Tests run: 162, Failures: 0` passed before), while an exit code (`fail: npm run check, exit code: 1`) is no longer read as one. A gate script with steps on separate lines is split like `&&`, so a newline-joined step is checked instead of vanishing. Fenced code blocks in AGENTS.md and the baseline are ignored, so an example table cannot stand in for the real gate row. A gate row may list steps separated by `、`.
+- **Fifth review.** Counts are found anywhere in the Status cell (`Tests run: 162, Failures: 0` passed before), while an exit code (`fail: npm run check, exit code: 1`) is no longer read as one. A gate script with steps on separate lines is split like `&&`, so a newline-joined step is checked instead of vanishing. Fenced code blocks in AGENTS.md and the baseline are ignored, so an example table cannot stand in for the real gate row. A gate row may list steps separated by an ideographic comma (U+3001).
 
 ## Changes after the big review (2026-12-19)
 

@@ -1,5 +1,7 @@
 # break-down sources
 
+> Design history: this file records the design rationale and history of break-down. Current rules live in [skills/break-down/SKILL.md](../skills/break-down/SKILL.md); if the two differ, the skill wins.
+
 For human maintainers: this records where the method in [break-down](../skills/break-down/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
 
 1. Vertical slices (tracer bullets) instead of horizontal layers; Blocked by on each ticket; show the list to the user before publishing; prefactoring first; the expand-contract exception for wide refactors; each ticket should fit in one fresh context window. The cautionary case: 26 tickets split by layer, about three quarters of which turned out to be rework.
@@ -50,7 +52,7 @@ Not borrowed: Matt Pocock's `wayfinder` (a map of decision tickets) belongs to a
 | vertical slice, tracer bullet, ticket, dependency, blast radius, one-way / two-way door, prefactoring, expand-contract (parallel change), coverage table (requirements traceability matrix) | Established terms |
 | frontier (tickets that can start now) | Borrowed from Pocock; a graph term, not common in software work |
 | a ticket fits in one fresh context window | Pocock's rule of thumb, not a standard |
-| break down (拆解) as a stage name, "Done when", the `[derived: …]` marker, the `<spec-slug>/index.md` folder layout | Our own coinage |
+| break down as a stage name, "Done when", the `[derived: …]` marker, the `<spec-slug>/index.md` folder layout | Our own coinage |
 
 ## Changes after the third-party review (2026-12-17)
 
