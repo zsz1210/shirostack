@@ -1,5 +1,7 @@
 # ship sources
 
+> Design history: this file records the design rationale and history of ship. Current rules live in [skills/ship/SKILL.md](../skills/ship/SKILL.md); if the two differ, the skill wins.
+
 For human maintainers: this records where the method in [ship](../skills/ship/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
 
 1. The Merge Danger section: a door (one-way or two-way) and a blast radius, so the reviewer can decide where to spend attention. "You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors." Blast radius is the "potential impact or scope of the changes" (layout shift, breakages for consumers, mobile responsiveness).
@@ -32,7 +34,7 @@ Not borrowed: Pocock's Summary (a visual of the change's shape) and Evidence (be
 All decisions below were approved by the user on 2026-12-14.
 
 - **A new skill, verify unchanged.** Following write-skill step 1: verify proves a ticket meets its spec; ship explains merge risk to a reviewer. They differ in input (ticket and spec versus PR), output (record versus PR section) and timing (head can move after verify; one PR can hold several tickets). verify's body is already 55 lines, and Pocock also splits code-review from pr. Rejected: (a) a step 7 in verify (over budget, one ticket at a time, head may change between verify and ship); (b) a model-invoked PR format skill as Pocock does (it would apply before verify and take over the whole PR description, clashing with project templates).
-- **Name: ship.** Matches the stage name 出貨 (ship); later ship-stage work (such as a post-merge check) can join it. Rejected: `merge-risk` (accurate but narrow), `pr` (reads as "open a PR").
+- **Name: ship.** Matches the stage name ship; later ship-stage work (such as a post-merge check) can join it. Rejected: `merge-risk` (accurate but narrow), `pr` (reads as "open a PR").
 - **Only the merge-risk section.** Evidence is already the verify record, so the draft cites it. No Summary visual, no Evidence rewrite, no rewrite of the author's description. Rejected: all three Pocock sections (overlaps templates and what the author wrote).
 - **User-invoked.** The user decides whether to paste the draft and whether to merge; matches grill, break-down and verify.
 - **No verify record: still run.** Door and rollback can be judged from the diff. Before merge says "no verification record" and recommends verify first. Stopping instead would block every PR in this repo so far.
@@ -61,7 +63,7 @@ Workkeel assigns each task a risk level (low / standard / high / critical) and r
 | merge risk | Plain industry phrasing; Pocock's section name is "Merge Danger", not a common term |
 | safety fact, "Before you merge" | Borrowed from pstack `blast-radius`, not common |
 | stale (verification record) | Established term; the usage is borrowed from pstack's shipping playbook |
-| the "no verification record" marker, unsure means one-way, the `NN-ship-<short sha>.md` file name, the 15-line section cap, "Done when", 出貨 (ship) as a stage name | Our own coinage |
+| the "no verification record" marker, unsure means one-way, the `NN-ship-<short sha>.md` file name, the 15-line section cap, "Done when", ship as a stage name | Our own coinage |
 
 ## Risks
 

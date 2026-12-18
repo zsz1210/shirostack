@@ -1,5 +1,7 @@
 # retro sources
 
+> Design history: this file records the design rationale and history of retro. Current rules live in [skills/retro/SKILL.md](../skills/retro/SKILL.md); if the two differ, the skill wins.
+
 For human maintainers: this records where the method in [retro](../skills/retro/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
 
 1. Retro improves the agent's environment, not the code; seven candidate kinds (Navigation, Automated checks, Coding standards, Global AGENTS.md, Tool economy, No-ops, Information access); "Read the repo's own check command first … a check that already exists but sits unwired or silently broken is the finding"; "A repo with no guardrail … is itself a finding"; a mechanical violation "gets a deterministic check, full stop"; "Reserve CODING_STANDARDS.md for genuine judgement calls".
@@ -69,7 +71,7 @@ When a project uses Workkeel, its rework, failure and review records can be retr
 | mistake class, fix level | Borrowed from pstack correct ("mistake classes", "highest level") |
 | mechanical, judgement call | Borrowed from Pocock retro |
 | owner | retro v1; common usage |
-| incident, severe one-off, record gaps, record-keeping (as an owner), the `<YYYYMMDD>-retro.md` file name, review date, "Done when", 寫回規則 (write back rules) as a stage name | Our own coinage |
+| incident, severe one-off, record gaps, record-keeping (as an owner), the `<YYYYMMDD>-retro.md` file name, review date, "Done when", write back rules as a stage name | Our own coinage |
 
 ## Risks
 

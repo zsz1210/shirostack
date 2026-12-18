@@ -1,5 +1,7 @@
 # Grill sources
 
+> Design history: this file records the design rationale and history of grill. Current rules live in [skills/grill/SKILL.md](../skills/grill/SKILL.md); if the two differ, the skill wins.
+
 For human maintainers: this records where the method in [grill](../skills/grill/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
 
 1. Work a design tree in rounds: ask the whole frontier at once, each question with a recommended answer.
