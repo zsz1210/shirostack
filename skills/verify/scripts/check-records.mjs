@@ -1,40 +1,19 @@
 #!/usr/bin/env node
-// Record check shipped by verify. Checks the task records of one or more specs (break-down's
-// <spec-slug>/ folders: index.md, ticket files, verify records, ship notes):
-//   C1 every verify record has a `## Spec questions` section (unique SQ1, SQ2, ... or "none"),
-//      and every item has exactly one row in the index's "Open spec questions" table.
-//   C2 every verify record has a `## Stored state:` section; unless it is "none", one row per
-//      required path with a check and a result. A one-way-door ticket that changes stored data is
-//      ready for ship only with a complete `Independent review:` line (another model family, the
-//      record's own candidate, no must-fix) or an `Independent review waived:` line signed by the
-//      Decision owner, never both.
-//   C2m a named manual check is its own review row (NNR): no other ticket's acceptance names a
-//      `Manual check:` line; every `Manual check:` line in a ticked review row's `## Record` is the Decision
-//      owner's; a ticked two-way review row with none needs a delegate's `Manual check (advisory): <date> <who>:
-//      <notes>` (advisory: the owner has not confirmed it), a one-way one the owner's line. An unticked review
-//      row never fails; Frontier "none" while any row is unticked is an error.
-//   C3 a ship note never calls a spec question missing from the index when index.md lists it; with
-//      --head, the commits after each newest verified candidate change only files in the spec folder
-//      (or a `<YYYYMMDD>-feedback[-N].md` record beside it).
-//   O5 a status word a ship note's `open spec questions` line gives a listed row equals the row's status in
-//      the index at the note's own commit; an item with no status word is not checked.
-//   A1 with every implementing (non-review) row ticked, no Open spec questions row is still open, and a
-//      `spec OQn` answered in a ticket Record has a row citing that ticket.
-//   C4 spec close-out: (b) a row the spec's amendment answers (`answers: <record> SQn`, or an `Amendment
-//      <date>` note citing the record and SQn) is not still sent to grill; (c) a .md path in decided (<where>)
-//      exists; (a) with every implementing row ticked, sent to grill rows left are reported as advisory.
-// Three levels: a hard block or a contradiction is an error (exit 1); an advisory line (`advisory:`) reports
-// unfinished, reversible work and never changes the exit code.
-//   Spec folders whose index.md has no `Record format: 3` line are legacy, and folders with a `Frozen:` line
-//   are closed: both are reported, not checked.
-//   C6 Done (references/record-rules.md, Decisions): a ticked implementing row needs its applicable verify record (the
-//      newest candidate, with --head the newest in head's history; then that candidate's latest record)
-//      ready for ship, or `User decision:` lines in its ticket's `## Record` whose kind covers what the record
-//      lacks for that same candidate: accept-candidate <sha> (inconclusive), accept-limitation <sha> (a fail
-//      or must-fix; owner only), waive-review <sha> (no independent review; owner only). answer-sq answers a
-//      spec question and covers nothing. A ship note about the candidate with an open must-fix needs
-//      accept-limitation. A delegate signs only kinds its AGENTS.md line grants, until its date.
-// Lines inside code fences never count; CRLF reads as LF; each documented section appears once.
+// Record check shipped by verify (rules: references/record-rules.md, break-down's ticket-index.md). Per spec folder:
+//   C1  each verify record lists its spec questions, each with exactly one Open spec questions row.
+//   C2  each record has a Stored state section (a row per required path unless "none"); a one-way stored-data
+//       ticket needs a complete independent review of the record's own candidate, or the owner's waiver.
+//   C2m a manual check is its own review row (NNR), closed by the Decision owner's `Manual check:` line; on a
+//       two-way row a delegate's `Manual check (advisory):` line alone is advisory, not an error.
+//   C3  with --head, only record commits follow each ticket's newest verified candidate.
+//   C4  spec close-out: no row the spec `answers:` is still sent to grill; decided (<where>) paths exist.
+//   A1  with every implementing row ticked, no Open spec questions row is open; a `spec OQn` an answer-sq
+//       decision answers has a row citing the ticket.
+//   C6  Done: a ticked implementing row's applicable record (its newest candidate's) is ready for ship, or
+//       decisions of the right kind and signer for that candidate cover what it lacks.
+// Errors exit 1; `advisory:` lines report unfinished, reversible work and never change the exit code. Folders
+// without `Record format: 3` (legacy) or with `Frozen:` (closed) are reported, not checked. Lines in code
+// fences never count; CRLF reads as LF.
 // Dependency-free: node:* built-ins only. With --rev it reads one commit through git and writes nothing.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -107,28 +86,17 @@ function makeFs(repo, rev) {
       type,
       read: (p) => (type(p) === "file" ? prep(git(["show", `${sha}:${p}`])) : null),
       list: (dir) => entries(`${dir.replace(/\/+$/, "")}/`).map((e) => ({ name: posix.basename(e.path), dir: e.type === "tree" })),
-      // The last commit at or before this revision that changed p; null when there is none.
-      lastCommit: (p) => { try { return git(["log", "-1", "--format=%H", sha, "--", p]).trim() || null; } catch { return null; } },
-      readAt: (commit, p) => { try { return prep(git(["show", `${commit}:./${p}`])); } catch { return null; } },
     };
   }
   const type = (p) => {
     try { const s = statSync(join(repo, p)); return s.isDirectory() ? "dir" : s.isFile() ? "file" : null; }
     catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") return null; throw e; }
   };
-  const git = (args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 26 });
   return {
     label: null,
     type,
     read: (p) => (type(p) === "file" ? prep(readFileSync(join(repo, p), "utf8")) : null),
     list: (dir) => readdirSync(join(repo, dir), { withFileTypes: true }).map((d) => ({ name: d.name, dir: d.isDirectory() })),
-    // The last commit that changed p, when p is committed and unchanged in the working tree; else null
-    // (not in git, untracked or modified: the working tree is its revision).
-    lastCommit: (p) => {
-      try { return git(["status", "--porcelain", "--", p]).trim() ? null : git(["log", "-1", "--format=%H", "HEAD", "--", p]).trim() || null; }
-      catch { return null; }
-    },
-    readAt: (commit, p) => { try { return prep(git(["show", `${commit}:./${p}`])); } catch { return null; } },
   };
 }
 
@@ -188,97 +156,24 @@ function validTime(s) {
   return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && d.getUTCHours() === +m[4] && d.getUTCMinutes() === +m[5];
 }
 
-// Ticket numbers a cell cites: "NN Record", or "ticket(s) NN, NN and NN" (parenthetical notes after a number allowed).
-function citedTickets(text) {
-  const out = new Set();
-  for (const m of text.matchAll(/\b(\d{2}R?) Records?\b/g)) out.add(m[1]);
-  for (const m of text.matchAll(/\btickets?\s+((?:\d{2}R?(?![\d-])(?:'s)?(?:\s*\([^)]*\))?(?:\s*(?:,|and)\s*)?)+)/gi)) {
-    for (const n of m[1].replace(/\([^)]*\)/g, " ").matchAll(/\b(\d{2}R?)(?![\d-])/g)) out.add(n[1]);
-  }
-  return out;
-}
-
 // Open spec questions Status cell: open, sent to grill [(owner: <why>)], decided (<where>);
 // decided (advisory: …) must be exactly decided (advisory: owner review, <YYYY-MM-DD>).
 const STATUS = /^(open|sent to grill|sent to grill \(owner:\s*\S[^)]*\)|decided \(\s*\S.*\))$/;
 const ADVISORY_STATUS = /^decided \(advisory: owner review, (\d{4}-\d{2}-\d{2})\)$/;
 const bareGrill = (st) => st === "sent to grill";
 const ownerGrill = (st) => /^sent to grill \(owner:/.test(st);
-// The Open spec questions table of an index text: { table, rows } or null.
-function sqTableOf(text) {
-  const s = section(text ?? "", "Open spec questions");
-  const t = s ? tables(s.body, s.offset)[0] : null;
-  return t && ["question", "status"].every((c) => t.header.includes(c)) ? t : null;
-}
-
-// Spec-question references in `text`, in order: a record (an exact `NN-verify-<sha>-<mode>.md` name, or a
-// `NN-verify-<sha>` prefix meaning every record it starts) sets the context for the SQn after it;
-// `spec OQn` (and a bare OQn) names the spec's own question. Also returns status words and delimiters,
-// so a caller can tell which items a status word belongs to.
-const TOKEN = /(?<exact>\b\d{2}-verify-[0-9a-f]{7,40}-(?:verification|self-check)(?:-\d+)?\.md)|(?<prefix>\b\d{2}-verify-[0-9a-f]{7,40}\b)|\bSQ(?<sq>\d{1,3})(?:\s*[–-]\s*(?:SQ)?(?<sqhi>\d{1,3}))?\b|\b(?:spec\s+)?OQ(?<oq>\d{1,3})\b|\b(?<status>open|sent to grill|decided|missing from the index)\b|(?<delim>[(),;:"“”]|\.(?=\s|$))/gi;
-function* sqTokens(text, verify, defaults) {
-  let recs = defaults;
-  for (const m of text.matchAll(TOKEN)) {
-    const g = m.groups;
-    if (g.exact) recs = verify.filter((v) => v.name === g.exact).length ? verify.filter((v) => v.name === g.exact) : [{ name: g.exact }];
-    else if (g.prefix) recs = verify.filter((v) => v.name.startsWith(`${g.prefix}-`));
-    else if (g.sq) {
-      const hi = Math.min(Number(g.sqhi ?? g.sq), Number(g.sq) + 50);
-      const keys = [];
-      for (let k = Number(g.sq); k <= hi; k++) for (const v of recs) keys.push(`${v.name} SQ${k}`);
-      yield { kind: "item", keys, at: m.index, end: m.index + m[0].length };
-    } else if (g.oq) yield { kind: "item", keys: [`spec OQ${g.oq}`], at: m.index, end: m.index + m[0].length };
-    else if (g.status) yield { kind: "status", word: g.status.toLowerCase(), at: m.index, end: m.index + m[0].length };
-    else yield { kind: "delim", ch: g.delim, at: m.index, end: m.index + m[0].length };
+// Spec-question keys a text names, in order: a record (an exact `NN-verify-<sha>-<mode>.md` name, or a
+// `NN-verify-<sha>` prefix meaning every record it starts) sets the record for the SQn (or SQn–SQm) after it;
+// `spec OQn` names the spec's own question.
+function sqKeys(text, verify) {
+  const keys = [];
+  let recs = [];
+  for (const m of text.matchAll(/(\b\d{2}-verify-[0-9a-f]{7,40}(?:-(?:verification|self-check)(?:-\d+)?\.md)?)|\bSQ(\d{1,3})(?:\s*[–-]\s*(?:SQ)?(\d{1,3}))?\b|\bspec\s+OQ(\d{1,3})\b/gi)) {
+    if (m[1]) recs = m[1].endsWith(".md") ? [{ name: m[1] }] : verify.filter((v) => v.name.startsWith(`${m[1]}-`));
+    else if (m[2]) { for (let k = Number(m[2]); k <= Math.min(Number(m[3] ?? m[2]), Number(m[2]) + 50); k++) for (const v of recs) keys.push(`${v.name} SQ${k}`); }
+    else keys.push(`spec OQ${m[4]}`);
   }
-}
-const FILLER = /\b(?:both|all|still|also|are|is|was|were|now|row|rows|each|the|and|marked|left|remains?|stays?)\b/gi;
-
-// O5: the status words a ship note's `open spec questions` text gives its items, as [{ key, word }].
-// A status word counts only as its own phrase: between delimiters ( ) , ; : " and sentence ends, with only
-// items and filler words (both, still, are, …) before it, and for open / sent to grill nothing but a delimiter
-// after it. "<items> (open)", "<items>, both sent to grill" and "<items> are decided in …" give the word to the
-// items since the last status word in the clause (for a word inside parentheses, only those since the last
-// closed parenthesis); "also open: <items>" gives it to the items after it, up to
-// the next status word. Clauses end at ; and sentence ends outside parentheses. "missing from the index" is
-// left to the C3 check.
-function shipStatuses(text, verify, defaults) {
-  const out = [];
-  let depth = 0;
-  let segStart = 0;
-  // pending: items with no status yet; older: those of them before the last closed parenthesis, which a
-  // status inside a later parenthesis does not reach ("SQ1 (stuck), SQ2 (open)" gives open to SQ2 only).
-  let pending = [];
-  let older = [];
-  let forward = null;
-  const items = [];
-  for (const t of sqTokens(text, verify, defaults)) {
-    if (t.kind === "delim") {
-      if (t.ch === "(") depth++;
-      else if (t.ch === ")") { depth = Math.max(0, depth - 1); if (depth === 0) { older.push(...pending); pending = []; } }
-      else if ((t.ch === ";" || t.ch === ".") && depth === 0) { pending = []; older = []; forward = null; }
-      segStart = t.end;
-    } else if (t.kind === "item") {
-      items.push(t);
-      if (forward) for (const key of t.keys) out.push({ key, word: forward });
-      else pending.push(...t.keys);
-    } else {
-      // Text before the word in its segment, with items and filler words removed, must be empty.
-      let before = text.slice(segStart, t.at);
-      for (const it of items.filter((x) => x.at >= segStart && x.end <= t.at).reverse()) before = before.slice(0, it.at - segStart) + before.slice(it.end - segStart);
-      before = before.replace(/\b\d{2}-verify-[0-9a-f]{7,40}(?:-(?:verification|self-check)(?:-\d+)?\.md)?/gi, " ").replace(FILLER, " ");
-      const after = text.slice(t.end);
-      const alone = /^[\s&+]*$/.test(before) && (t.word === "decided" || t.word === "missing from the index" || /^\s*(?:$|[(),;:"“”]|\.(?:\s|$))/.test(after));
-      if (!alone) continue;
-      if (t.word === "missing from the index") { pending = []; older = []; forward = null; continue; }
-      if (/^\s*:/.test(after)) { forward = t.word; pending = []; older = []; continue; }
-      for (const key of depth > 0 ? pending : [...older, ...pending]) out.push({ key, word: t.word });
-      pending = [];
-      if (depth === 0) older = [];
-      forward = null;
-    }
-  }
-  return out;
+  return keys;
 }
 
 // The spec an index names on its `Spec:` line (a Markdown link is read from the folder, a bare path from the
@@ -298,35 +193,13 @@ function specOf(fs, folder, index) {
   return null;
 }
 
-// C4 (b): the `<record> SQn` keys (lowercase) a spec answers, each with the line that answers it.
-// An `answers: <record> SQn[, SQm]` clause anywhere in the spec answers those items. An amendment note (a
-// paragraph or heading starting `Amendment <YYYY-MM-DD>`, bold allowed, with the list under it) that has no
-// `answers:` clause answers every record SQn it cites (the older form); one that has `answers:` clauses
-// answers only those, so it may cite other items as background.
-function amendmentAnswers(text, verify) {
-  const lines = text.split("\n");
+// C4 (b): the `<record> SQn` keys (lowercase) a spec's `answers: <record> SQn[, SQm]` clauses answer, each
+// with its line.
+function specAnswers(text, verify) {
   const out = new Map();
-  const add = (s, line) => { for (const t of sqTokens(s, verify, [])) if (t.kind === "item") for (const k of t.keys) if (!out.has(k.toLowerCase())) out.set(k.toLowerCase(), line); };
-  const answersIn = (l) => [...l.matchAll(/\banswers:\s*([^;\n]*?)(?=;|\.(?:\s|$)|$)/gi)].map((m) => m[1]);
-  lines.forEach((l, i) => { for (const a of answersIn(l)) add(a, i + 1); });
-  const start = /^\s*(?:(#{1,6})\s+)?(?:\*\*|__)?Amendment\b[^\n]*?\d{4}-\d{2}-\d{2}/i;
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(start);
-    if (!m) continue;
-    let j = i + 1;
-    if (m[1]) { while (j < lines.length && !/^#{1,6}\s/.test(lines[j])) j++; }
-    else {
-      for (; j < lines.length; j++) {
-        if (/^#{1,6}\s/.test(lines[j])) break;
-        if (lines[j].trim() === "") {
-          const next = lines.slice(j + 1).find((x) => x.trim() !== "");
-          if (!next || !/^\s*(?:[-*+]|\d+[.)])\s|^\s{2,}\S/.test(next)) break;
-        }
-      }
-    }
-    const block = lines.slice(i, j);
-    if (!block.some((l) => answersIn(l).length)) add(block.join("\n"), i + 1);
-  }
+  text.split("\n").forEach((l, i) => {
+    for (const a of l.matchAll(/\banswers:\s*([^;\n]*?)(?=;|\.(?:\s|$)|$)/gi)) for (const k of sqKeys(a[1], verify)) if (!out.has(k.toLowerCase())) out.set(k.toLowerCase(), i + 1);
+  });
   return out;
 }
 
@@ -640,10 +513,9 @@ function checkFolder(fs, folder, ids, range) {
       if (m[1] !== "none") open = true;
       for (let j = k + 1; j < lines.length && /^\s{2,}[-*]\s+\S/.test(lines[j]); j++) open = true;
     });
-    const sqLine = lines.map((l, k) => ({ m: l.match(/^\s*[-*]\s*open spec questions:\s*(.*)$/i), line: k + 1 })).find((x) => x.m);
     // The verify records its Head line cites (`Verify records: NN <record file>`) bind the note to their candidates.
     const cited = heads.length === 1 ? [...heads[0].matchAll(/\b(\d{2})-verify-([0-9a-f]{7,40})-(?:verification|self-check)(?:-\d+)?\.md\b/g)].map((m) => ({ num: m[1], sha: m[2], name: m[0] })) : [];
-    return { name: n, tickets, open, cited, sqLine: sqLine ? { text: sqLine.m[1], line: sqLine.line } : null };
+    return { name: n, tickets, open, cited };
   });
 
   // The applicable record of each implementing row, which both the Done rule (C6) and --head (C3) read:
@@ -781,66 +653,7 @@ function checkFolder(fs, folder, ids, range) {
     at("index.md", frontier.line, `Frontier says none, but ${unticked.length} row(s) are unticked (${unticked.map((x) => x.num).join(", ")})${owed.length ? `, including review row(s) ${owed.join(", ")} still owed a manual check` : ""}; list them`);
   }
 
-  // A ship note's default records for prose claims: each listed ticket's latest record by Run time and rerun number.
-  const lastRunOf = (num) => verify.filter((v) => v.num === num && v.run).sort(byRun).at(-1) ?? null;
   const qCol = sqTable ? sqTable.header.indexOf("question") : -1;
-  const listed = (key) => Boolean(sqRows && sqRows.some((row) => unquote(row.cells[qCol]) === key));
-
-  // C3: a ship note never calls a listed spec question missing
-  for (const s of ships) {
-    if (!s.sqLine || !sqRows) continue;
-    // A claim is "<items> is|are missing from the index"; its items follow the last status word before it. With "is",
-    // only the last item is claimed. Each item belongs to the record named in it or in an earlier item (an exact file
-    // name, or a NN-verify-<sha> prefix meaning every record it starts), else to the note's tickets' latest records.
-    for (const claim of s.sqLine.text.matchAll(/([^;]*?)\b(is|are)\s+missing\s+from\s+the\s+index/gi)) {
-      const items = claim[1].split(/\b(?:open|sent to grill|decided|missing from the index)\b/i).at(-1).replace(/\([^)]*\)/g, " ").split(/,|\band\b/);
-      let recs = s.tickets.map(lastRunOf).filter(Boolean);
-      const pairs = [];
-      for (const seg of items) {
-        const exact = seg.match(/\b(\d{2}-verify-[0-9a-f]{7,40}-(?:verification|self-check)(?:-\d+)?\.md)/);
-        const prefix = seg.match(/\b(\d{2}-verify-[0-9a-f]{7,40})\b/);
-        if (exact) recs = verify.filter((v) => v.name === exact[1]);
-        else if (prefix) recs = verify.filter((v) => v.name.startsWith(`${prefix[1]}-`));
-        const sqs = [];
-        for (const m of seg.matchAll(/\bSQ(\d{1,3})(?:\s*[–-]\s*(?:SQ)?(\d{1,3}))?\b/g)) {
-          const hi = Math.min(Number(m[2] ?? m[1]), Number(m[1]) + 50);
-          for (let k = Number(m[1]); k <= hi; k++) sqs.push(`SQ${k}`);
-        }
-        if (sqs.length) pairs.push({ recs, sqs });
-      }
-      if (/^is$/i.test(claim[2])) pairs.splice(0, pairs.length - 1);
-      const hits = pairs.flatMap(({ recs: rs, sqs }) => rs.flatMap((v) => sqs.filter((q) => listed(`${v.name} ${q}`)).map((q) => `${v.name} ${q}`)));
-      if (hits.length) at(s.name, s.sqLine.line, `says spec questions are missing from the index, but index.md has rows for ${hits.join(", ")}; ship reads the index at its head`);
-    }
-  }
-
-  // O5: a status word the ship note gives a listed row equals that row's status in the index at the note's
-  // own revision (the last commit that changed the note; the working tree when the note is uncommitted or
-  // modified, or git is unavailable). An item with no status word is not checked.
-  for (const s of ships) {
-    if (!s.sqLine) continue;
-    const given = shipStatuses(s.sqLine.text, verify, s.tickets.map(lastRunOf).filter(Boolean));
-    if (!given.length) continue;
-    const commit = fs.lastCommit?.(`${folder}/${s.name}`) ?? null;
-    const t = commit ? sqTableOf(fs.readAt(commit, `${folder}/index.md`)) : sqTable;
-    if (!t) continue;
-    const q = t.header.indexOf("question");
-    const stc = t.header.indexOf("status");
-    const bad = new Map();
-    for (const { key, word } of given) {
-      const row = t.rows.find((x) => unquote(x.cells[q] ?? "").toLowerCase() === key.toLowerCase());
-      const st = row?.cells[stc];
-      if (!st) continue;
-      const same = word === "open" ? st === "open" : word === "decided" ? /^decided\b/.test(st) : /^sent to grill\b/.test(st);
-      if (same) continue;
-      const k = `${word}\0${st}`;
-      bad.set(k, [...new Set([...(bad.get(k) ?? []), key])]);
-    }
-    for (const [k, keys] of bad) {
-      const [word, st] = k.split("\0");
-      at(s.name, s.sqLine.line, `calls ${keys.join(", ")} "${word}", but index.md${commit ? ` at the note's commit ${commit.slice(0, 12)}` : ""} has "${st}"; copy the index's status word`);
-    }
-  }
 
   // A1: no open spec question once every implementing row is ticked (review rows do not hold the spec open);
   // a spec OQn answered in a ticket Record is cited
@@ -866,16 +679,16 @@ function checkFolder(fs, folder, ids, range) {
         if (!found) at("index.md", row.line, `Open spec questions row ${key(row).slice(0, 60)}: decided (…) names ${p}, which does not exist from the repo root or ${folder}/`);
       }
     }
-    // C4 (b): the spec's amendment answers a row (`answers: <record> SQn`, or an `Amendment <date>` note citing the record and SQn) that is still sent to grill.
+    // C4 (b): the spec answers a row (`answers: <record> SQn`) that is still sent to grill.
     const grill = sqRows.filter((x) => bareGrill(status(x)) || ownerGrill(status(x)));
     if (grill.length) {
       const spec = specOf(fs, folder, index);
       if (!spec) advise("index.md", 0, `rule (b) skipped: the spec named on the index's \`Spec:\` line cannot be read, so amendment answers to sent to grill rows are not checked`);
       else {
-        const answered = amendmentAnswers(spec.text, verify);
+        const answered = specAnswers(spec.text, verify);
         for (const row of grill) {
           const hit = answered.get(key(row).toLowerCase());
-          if (hit) at("index.md", row.line, `Open spec questions row ${key(row)} is still "${status(row)}", but ${spec.path}:${hit} answers it in a spec amendment; write decided (spec amendment <date> Qn) in the same change as the amendment`);
+          if (hit) at("index.md", row.line, `Open spec questions row ${key(row)} is still "${status(row)}", but ${spec.path}:${hit} answers it; write decided (spec amendment <date> Qn) in the same change as the amendment`);
         }
       }
     }
@@ -890,7 +703,7 @@ function checkFolder(fs, folder, ids, range) {
     const or = section(index, "Owner review (advisory)");
     const orKeys = new Set();
     const orItems = (or?.body ?? []).map((l, k) => ({ l: l.trim(), line: or.offset + k + 1 })).filter((x) => /^[-*]\s/.test(x.l));
-    for (const it of orItems) for (const t of sqTokens(it.l.split(/:\s/)[0], verify, [])) if (t.kind === "item") t.keys.forEach((x) => orKeys.add(x.toLowerCase()));
+    for (const it of orItems) for (const k of sqKeys(it.l.split(/:\s/)[0], verify)) orKeys.add(k.toLowerCase());
     for (const row of sqRows.filter((x) => ADVISORY_STATUS.test(status(x)) && !orKeys.has(key(x).toLowerCase()))) {
       advise("index.md", row.line, `Open spec questions row ${key(row)} is decided as an advisory owner review, but \`## Owner review (advisory)\` has no item for it`);
     }
@@ -900,28 +713,16 @@ function checkFolder(fs, folder, ids, range) {
     const pending = orItems.filter((x) => /status:\s*pending\b/i.test(x.l)).length;
     if (pending) advise("index.md", or.line, `Owner review (advisory) has ${pending} pending item(s) for the Decision owner`);
   }
+  // A1: a spec OQn answered by an answer-sq decision has a row citing the ticket (its file name or "NN Record").
   for (const r of rows) {
     const text = r.file ? fs.read(`${folder}/${r.file}`) : null;
     if (text === null) continue;
-    const oqs = new Set();
-    // An answer is a "Spec OQn ... decided" marker (up to the next . or ;, not "not decided"), or a User decision line naming spec OQn.
-    for (const l of section(text, "Record")?.body ?? []) {
-      const decision = /^\s*(?:[-*]\s+)?User decision:/.test(l);
-      // Each marker's text runs to the next marker or sentence end; a marker followed only by "and" or "," shares the next one's.
-      const marks = [...l.matchAll(/\bspec\s+OQ(\d+)\b([^.;]*?)(?=\bspec\s+OQ\d|[.;]|$)/gi)].map((m) => ({ id: m[1], said: m[2] }));
-      let next = false;
-      for (let k = marks.length - 1; k >= 0; k--) {
-        const said = marks[k].said;
-        const answered = decision || (/^[\s,&]*(?:and)?[\s,&]*$/i.test(said) ? next : /\bdecided\b/i.test(said) && !/\bnot\s+(?:yet\s+)?decided\b/i.test(said));
-        if (answered) oqs.add(`spec OQ${marks[k].id}`);
-        next = answered;
-      }
-    }
+    const oqs = new Set((section(text, "Record")?.body ?? []).filter((l) => DECISION.test(l) && /:\s*answer-sq\s*:/.test(l)).flatMap((l) => sqKeys(l, verify)).filter((k) => k.startsWith("spec OQ")));
     for (const key of oqs) {
       const row = sqRows?.find((x) => unquote(x.cells[qCol]).toLowerCase() === key.toLowerCase());
-      const cites = row && citedTickets(row.cells.join(" | ")).has(r.num) || row?.cells.some((x) => x.includes(r.file));
+      const cites = row?.cells.some((x) => x.includes(r.file) || new RegExp(`\\b${r.num} Records?\\b`).test(x));
       if (!row) at("index.md", sq?.line ?? 0, `${r.file} answers ${key} in its Record, but Open spec questions has no \`${key}\` row; add it citing ticket ${r.num}`);
-      else if (!cites) at("index.md", row.line, `${r.file} answers ${key} in its Record, but the \`${key}\` row does not cite ticket ${r.num}`);
+      else if (!cites) at("index.md", row.line, `${r.file} answers ${key} in its Record, but the \`${key}\` row does not cite ticket ${r.num} (write \`${r.num} Record\` or ${r.file})`);
     }
   }
 

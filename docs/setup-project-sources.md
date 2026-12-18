@@ -52,3 +52,7 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 - **Flags after the script (third review).** `npm run test --help` prints npm's usage and runs nothing, yet counted as `test`. A flag anywhere after the script name now makes the command unsupported, unless it comes after `--` (script arguments).
 - **Fourth review.** `npm test --help` counted as `test` because `npm test` skipped the flag scan; it is now unsupported like `npm run test --help`. Any number standing for tests fails Status (`pass (162)`, `pass (tests: 162)`), while dates (2026/12/17, 2026-12-17), which the old ratio rule rejected, pass. CRLF files and baseline rows without a trailing pipe are read.
 - **Fifth review.** Counts are found anywhere in the Status cell (`Tests run: 162, Failures: 0` passed before), while an exit code (`fail: npm run check, exit code: 1`) is no longer read as one. A gate script with steps on separate lines is split like `&&`, so a newline-joined step is checked instead of vanishing. Fenced code blocks in AGENTS.md and the baseline are ignored, so an example table cannot stand in for the real gate row. A gate row may list steps separated by `、`.
+
+## Changes after the big review (2026-12-19)
+
+- **No test-count scan.** The Status count rule blocked correct notes three times in the R4 trial (a spec number, a round number) and never caught a real count, while counts written in words passed. check-docs now reads only the status grammar; quality-baseline.md still says to leave counts out.

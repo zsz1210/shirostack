@@ -92,3 +92,8 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 - **"verified" means Overall ready for ship**, not just two passing axes, so a one-way stored-data ticket with its independent review outstanding is not listed as verified.
 - **Tickets field required (second review).** The file-name fallback hid PR-numbered and empty-field notes, so the field is now required and the record check reads only it. merge-risk's "latest record" uses the same order as the record check: Run time, then numeric rerun number, and an ambiguous choice goes to the user.
 - **Open must-fix exactly "none" (fourth review).** The record check read "none of the saves survive reload" and items under `none` as no must-fix; note-format now says the value is exactly `none` or the findings.
+
+## Changes after the big review (2026-12-19)
+
+- **Open spec questions are ids only.** The note copied each row's status word from the index and the record check compared them (O5), parsing English to do it. The line now lists the Question of each row not decided at Head; the index keeps the status, and a ticket's Done no longer depends on that wording.
+- **Applicable record.** "Latest" by Run time let a rerun of an older candidate replace the newest one's failure. Ship takes the newest verified candidate in head's history, as the record check does with `--head`.

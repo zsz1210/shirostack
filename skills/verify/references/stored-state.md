@@ -11,9 +11,7 @@ Plan and run all four for every change that writes stored state. Run each on the
 3. Failed read then write: make the read of existing data fail (throw, unreadable, unavailable), then trigger a write. The unread stored value must be unchanged.
 4. Second writer: two instances on one store (two tabs, processes or clients). The second one writes between the first one's read and its write. Nothing the spec promises may be lost. When the store has a single writer by design (a lock, a queue), prove that fact by a run instead.
 
-When the ticket names a stored-data probe (break-down's [ticket-checks.md](../../break-down/references/ticket-checks.md), check 10), rerun it at the candidate with its seed and N, plus its injected `getItem`, `setItem` and lock failures; it is the evidence for "failed read then write" and "second writer", named in their Check cells. A probe that injects no failure does not count for them.
-
-Before the first independent review, the implementer plants the bugs in [probe-kill-set.md](probe-kill-set.md) one at a time as throwaway patches (the default 7 for a read-merge-write storage layer); the probe must fail on each, print the seed and run number, and have the three probe properties there. The results table goes in the ticket's Record. Read that table: a planted bug that survives, unmarked `n/a` or `allowed by`, means the probe does not count for the two paths. The kill set never replaces the independent review below.
+When the ticket names a stored-data probe (break-down's [ticket-checks.md](../../break-down/references/ticket-checks.md), check 10), rerun it at the candidate with its seed, N and injected read, write and lock failures; it is the evidence for "failed read then write" and "second writer", named in their Check cells. A probe that injects no failure does not count for them, nor does one whose planted-bug table in the ticket's Record ([probe-kill-set.md](probe-kill-set.md)) has a survivor not marked `n/a` or `allowed by`.
 
 A path that loses data is a fail on the criterion it touches, with the loss named; without a criterion to hang it on, it is a must-fix finding in scope.
 

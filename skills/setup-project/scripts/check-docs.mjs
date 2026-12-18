@@ -4,7 +4,7 @@
 //   1. The AGENTS.md Commands "gate" row names every gate step by its exact script name.
 //   2. The quality baseline has a row whose Command runs each gate step (exact script name).
 //   3. The baseline header is `Date: <YYYY-MM-DD> · Commit: <sha> · Working tree: <clean | dirty: what>`.
-//   4. Every baseline Status follows the status grammar and stores no test count.
+//   4. Every baseline Status follows the status grammar (a status word, then an optional note or reason).
 // Supported invocations ([flags] = --silent, -s, --if-present only): npm run [flags] <script> [args], npm test, pnpm|yarn [run] [flags] <script>,
 // bun run <script>. Gate steps are joined with && or newlines; anything else is reported as unsupported.
 // Fenced code blocks in AGENTS.md and the baseline are ignored.
@@ -152,15 +152,6 @@ function pointer(agents, heading) {
 }
 
 const STATUS = /^(pass|fail|skip|not run|missing|planned)(?:\s+\((.+)\)|:\s+(\S.*))?$/;
-// A count: N/M, a number next to a count word in either order ("162 tests", "Tests run: 162", "Failures: 0"),
-// or a note that is only a number ("pass (162)"). Dates and exit codes are removed first; they are not counts.
-const COUNT_WORDS = "tests?|specs?|cases?|files?|suites?|assertions?|passed|failed|passing|failing|skipped|pending|todo|checks?|failures?|errors?";
-const COUNT = new RegExp(`\\d+\\s*\\/\\s*\\d+|\\b\\d+\\s+(?:${COUNT_WORDS})\\b|\\b(?:${COUNT_WORDS})(?:\\s+(?:run|ran|total|executed))?\\s*[:=]?\\s*\\d+`, "i");
-const ONLY_NUMBER = /^\w+(?: \w+)?(?:\s*\(\s*\d+\s*\)|:\s*\d+)$/;
-const hasCount = (status) => {
-  const s = status.replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, "").replace(/\bexit(?:\s+(?:code|status))?\s*[:=]?\s*\d+/gi, "");
-  return COUNT.test(s) || ONLY_NUMBER.test(status);
-};
 
 function checkDocs(read) {
   const problems = [];
@@ -221,7 +212,6 @@ function checkDocs(read) {
     const m = status.match(STATUS);
     if (!m) problems.push(`${basePath}:${r.line}: row "${r.cells[0]}": Status "${status}" must be pass, fail, skip, not run, missing or planned, optionally followed by " (<note>)" or ": <reason>"`);
     else if ((m[1] === "skip" || m[1] === "not run") && !(m[2] || m[3])) problems.push(`${basePath}:${r.line}: row "${r.cells[0]}": Status "${status}" needs its reason, as "${m[1]}: <reason>"`);
-    if (hasCount(status)) problems.push(`${basePath}:${r.line}: row "${r.cells[0]}": Status "${status}" stores a test count; write only the status word (counts drift with every change and belong in verify records)`);
   }
   for (const step of steps) {
     if (!runs.has(step)) problems.push(`${basePath}: no row whose Command runs gate step \`${step}\` (exact script name); add a row for it`);
