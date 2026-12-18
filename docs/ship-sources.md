@@ -97,3 +97,4 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 
 - **Open spec questions are ids only.** The note copied each row's status word from the index and the record check compared them (O5), parsing English to do it. The line now lists the Question of each row not decided at Head; the index keeps the status, and a ticket's Done no longer depends on that wording.
 - **Applicable record.** "Latest" by Run time let a rerun of an older candidate replace the newest one's failure. Ship takes the newest verified candidate in head's history, as the record check does with `--head`.
+- **Stakes and the lightweight path (third commit).** The door reason states what the user loses if the change fails; stakes size the checks but never change the door. A change on verify's lightweight path needs no ship run: its light record is the merge-risk section, with a revert as the rollback.

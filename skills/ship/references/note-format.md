@@ -13,7 +13,7 @@ Write one file, `NN-ship-<short sha>.md`, in the spec folder of its tickets unde
 Head: <full sha> · Tickets: <NN, NN> · Verify records: <per ticket: NN <path> (<verification | self-check>, candidate <short sha>, current | current, record-only commits: <shas> | stale)> | NN: no verification record
 
 **Door:** one-way | two-way
-<reason, with file or command evidence; the ticket's planned door, if different>
+<reason, with file or command evidence; the stakes (what the user loses if it fails); the ticket's planned door, if different>
 
 **Blast radius:** <what breaks if this is wrong>
 Safety fact: <fact> — proved (<command, result>) | unproven (<why>)

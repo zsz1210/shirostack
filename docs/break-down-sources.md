@@ -77,3 +77,9 @@ Source: the retrospective of the shirostack end-to-end trial on a small web game
 - **Door from the Risk section.** The fallback reads only the `Door:` line under `## Risk`, outside fences, and accepts the documented "(inferred)" mark (`Door: two-way (inferred)`).
 - **Rows without a trailing pipe** are read as rows; before, a ticked row written that way was skipped and escaped the Done rule.
 - **One row and one file per number (fifth review).** Two rows numbered 01, or `01-demo.md` and `01-other.md` side by side, let a row reuse another ticket's verification. Both now fail, and a verify record counts only for the row whose file its `Ticket:` field names.
+
+## Changes after the big review (2026-12-19)
+
+- **Lightweight path.** A small, two-way, low-stakes change that writes no stored state gets one light record (gate, diff check, acceptance check) instead of an index, tickets, a fresh-session verify and a ship note; it re-escalates to the full path when it touches stored state, a public interface, auth, billing or permissions, or grows beyond its files. Defined in verify's `references/lightweight.md`. Light records sit directly in the Task records folder, which the record check never reads.
+- **Stakes on the Risk line.** Each ticket states what the user loses if it fails. A stored-data ticket with low stakes keeps the four paths but skips the probe and its planted bugs.
+- **Spec decisions land with the spec edit,** in the same commit; no new status word marks an edit as pending.

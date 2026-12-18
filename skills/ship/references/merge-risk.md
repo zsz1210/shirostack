@@ -1,6 +1,6 @@
 # Merge risk
 
-Read this in step 1 for choosing each ticket's record and the stale-record rule, and in steps 2 and 3 to judge the door and the safety fact.
+Read this in step 1 for choosing each ticket's record and the stale-record rule, and in steps 2 and 3 to judge the door, the stakes and the safety fact.
 
 ## Door: what does it cost to undo after merge?
 
@@ -18,6 +18,10 @@ Two-way: reverting the commit restores the previous state and leaves no side eff
 Unsure: one-way, with the reason you are unsure. Diff size does not decide the door.
 
 Evidence for the door is a file in the diff (the down step, the sending code) or a command result. The author's "easy to revert" in the PR text is not evidence.
+
+## Stakes: what does the user lose if this fails?
+
+Ask it beside the door and write the answer in the note's Door reason. Stakes size the checks, not the door: low-stakes stored data (two UI preferences that fall back to their defaults) stays one-way when a revert cannot restore it, but needs no probe, and its review may be the owner's waiver (verify's [stored-state.md](../../verify/references/stored-state.md), Stakes).
 
 ## Safety fact
 

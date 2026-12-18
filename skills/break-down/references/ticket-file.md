@@ -25,7 +25,7 @@ Status: ready
 <ticket numbers, or "none". Write an edge added only because write paths overlap as "NN (write paths overlap)".>
 
 ## Risk
-Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong>
+Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong> · Stakes: <what the user loses if it fails>
 
 ## Record
 <empty at first; later `- User decision: <YYYY-MM-DD> <who>: <kind>[ <candidate sha>]: <what>` lines go here>

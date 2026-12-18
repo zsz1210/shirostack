@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const script = join(repo, "skills/verify/scripts/check-records.mjs");
 const fixture = (name) => join(repo, "test/fixtures/records", name);
+const read = (p) => readFileSync(join(repo, p), "utf8");
 const run = (args) => {
   const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
   return { code: r.status, out: r.stdout + r.stderr };
@@ -157,4 +158,36 @@ test("CRLF copy of the green fixture passes", () => {
     const r = run([dir]);
     assert.equal(r.code, 0, r.out);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// The lightweight path (verify's references/lightweight.md) keeps its one record directly in the Task records
+// folder and promises the record check never reads it; the spec folders beside it are still checked.
+test("lightweight path: a light record in the Task records folder is skipped; spec folders are still checked", () => {
+  const dir = mkdtempSync(join(tmpdir(), "check-records-light-"));
+  try {
+    cpSync(fixture("green"), dir, { recursive: true });
+    const light = read("skills/verify/references/lightweight.md").match(/```markdown\n([\s\S]*?)```/)[1];
+    writeFileSync(join(dir, "tasks/20261219-light-fix-typo.md"), light.replace(/<[^>]*>/g, "x"));
+    const r = run([dir]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^check-records: 1 spec folder\(s\) checked, under tasks: .*OK$/m);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// The ticket template's Risk line carries Stakes after the door; check-records still reads the door from it
+// (the fixture's index leaves Door blank, and its record writes stored data with no independent review).
+test("ticket template Risk line with Stakes: the door it names is the door the check reads", () => {
+  const risk = read("skills/break-down/references/ticket-file.md").match(/^Door: <one-way \| two-way> · .*$/m)[0];
+  for (const door of ["two-way", "one-way"]) {
+    const dir = mkdtempSync(join(tmpdir(), "check-records-stakes-"));
+    try {
+      cpSync(fixture("red-door-blank-ticket-one-way"), dir, { recursive: true });
+      const ticket = join(dir, "tasks/demo/01-demo.md");
+      const line = risk.replace("<one-way | two-way>", door).replace(/<[^>]*>/g, "x");
+      writeFileSync(ticket, readFileSync(ticket, "utf8").replace(/^Door: .*$/m, line));
+      const r = run([dir, "--records", "tasks/demo"]);
+      if (door === "two-way") assert.equal(r.code, 0, r.out);
+      else { assert.equal(r.code, 1, r.out); assert.match(r.out, /one-way door that changes stored data/); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 });

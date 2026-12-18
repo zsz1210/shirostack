@@ -32,7 +32,7 @@ Mode: verification | self-check · Run: <YYYY-MM-DD HH:MM> · Axes: both | parti
 - SQ1: <where the spec is silent, wrong or unreachable; the evidence> · Recommended: <answer and why> | none
 
 ## Findings
-<level per review-evidence; each must-fix with its evidence>
+<level per review-evidence; each must-fix with its evidence and a tag: code, spec or probe (stored-state.md, Convergence)>
 
 ## Not run
 <check, reason>

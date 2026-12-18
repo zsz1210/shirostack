@@ -450,7 +450,7 @@ function checkFolder(fs, folder, ids, range) {
         at(name, 0, `review line repeats field(s) ${dup.join(", ")}; write each field once`);
         reviewNeed("review line with repeated fields");
       } else if (!/^\d{4}-\d{2}-\d{2}$/.test(parts[0]) || missing.length || !fam) {
-        at(name, 0, `review line is incomplete${missing.length ? ` (missing ${missing.join(", ")})` : ""}; write \`Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Candidate: <sha the review read> · Must-fix: <none | list> · Report: <path>\``);
+        at(name, 0, `review line is incomplete${missing.length ? ` (missing ${missing.join(", ")})` : ""}; write \`Independent review: <YYYY-MM-DD> · Reviewer: <model> (<family>) · Implementer: <family> · Verifier: <family> · Candidate: <sha the review read> · Must-fix: <none | list, each tagged code, spec or probe> · Report: <path>\``);
         reviewNeed("incomplete independent review line");
       } else if (fam === f.implementer.toLowerCase() || fam === f.verifier.toLowerCase()) {
         at(name, 0, `the independent reviewer's family (${fam}) is the implementer's or the verifier's`);
@@ -688,7 +688,7 @@ function checkFolder(fs, folder, ids, range) {
         const answered = specAnswers(spec.text, verify);
         for (const row of grill) {
           const hit = answered.get(key(row).toLowerCase());
-          if (hit) at("index.md", row.line, `Open spec questions row ${key(row)} is still "${status(row)}", but ${spec.path}:${hit} answers it; write decided (spec amendment <date> Qn) in the same change as the amendment`);
+          if (hit) at("index.md", row.line, `Open spec questions row ${key(row)} is still "${status(row)}", but ${spec.path}:${hit} answers it; write decided (spec amendment <date> Qn) in the commit that edits the spec`);
         }
       }
     }

@@ -11,7 +11,7 @@ Read this with [ticket-index.md](ticket-index.md) when the last implementing row
 ## Spec close-out
 
 - Trigger: the last implementing row (not a review row) is ticked. Frontier may say `spec close-out: grill on <n> rows`; it is a hint, not a condition.
-- One grill amendment answers every `sent to grill` row and every undecided `spec OQn`. The change that edits the spec sets each answered row to `decided (spec amendment <date> Qn)` and writes `answers: <record> SQn` in the amendment note ([grill](../../grill/SKILL.md), step 6).
+- One grill amendment answers every `sent to grill` row and every undecided `spec OQn`. The commit that edits the spec sets each answered row to `decided (spec amendment <date> Qn)` and writes `answers: <record> SQn` in the amendment note ([grill](../../grill/SKILL.md), step 6).
 - A delegate may run it in a fresh session and answer every reversible question by its `Recommended:` answer.
 - A question that needs the user's taste or judgement (a look, a sound, reopening a rejected design) still gets the recommended, reversible answer. Write it as `decided (advisory: owner review, <YYYY-MM-DD>)` and add it to Owner review. If the owner disagrees later, another amendment changes it.
 - Only a one-way-door question waits for the owner, written `sent to grill (owner: <why>)`. A question waiting on someone outside (legal, a device test) is written the same way. Both are reported as advisory.
