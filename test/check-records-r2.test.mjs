@@ -308,3 +308,178 @@ test("C3 --head red: a malformed Candidate header is reported even beside a usab
   assert.equal(errors(r.out).length, 1, r.out);
   assert.match(r.out, /02-verify-abc1234-verification-2\.md: --head: the header needs exactly one `Candidate: <full 40-character sha>`/);
 });
+
+// Round 3 (PR 1): three blocking levels. Hard blocks and contradictions are errors (exit 1);
+// unfinished but reversible work prints `advisory:` lines and leaves the exit code alone.
+const advisories = (out) => out.split("\n").filter((l) => l.startsWith("advisory:"));
+const ROW = "| 01-verify-abc1234-verification.md SQ1 | Stuck can never happen | sent to grill |";
+const setStatus = (d, st) => sub(d, "index.md", ROW, `| 01-verify-abc1234-verification.md SQ1 | Stuck can never happen | ${st} |`);
+const untick03 = (d) => { sub(d, "index.md", "| 03 | [Demo 03](03-demo.md) | none | two-way | [x] |", "| 03 | [Demo 03](03-demo.md) | none | two-way | [ ] |"); sub(d, "index.md", "## Frontier\n\nnone", "## Frontier\n\n03"); };
+// The index's Spec: line names docs/specs/0001-demo.md (from the project root); d is tasks/demo.
+const writeSpec = (d, body) => { mkdirSync(join(d, "../../docs/specs"), { recursive: true }); writeFileSync(join(d, "../../docs/specs/0001-demo.md"), `# 0001 Demo\n\nStatus: approved\n\n${body}\n\n## Goal\n\nDemo.\n`); };
+
+test("C4 (a): every implementing row ticked with a bare sent to grill row is advisory, exit 0", () => {
+  const r = run([project((d) => writeSpec(d, "No amendment.")), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(errors(r.out), [], r.out);
+  assert.match(r.out, /^advisory: tasks\/demo\/index\.md:\d+: 1 sent to grill row\(s\) await spec close-out/m);
+  assert.match(r.out, /\(1 advisory line\(s\) above; they do not fail the check\)\. OK$/m);
+  const early = run([project((d) => { writeSpec(d, "No amendment."); untick03(d); }), "--records", "tasks/demo"]);
+  assert.equal(early.code, 0, early.out);
+  assert.doesNotMatch(early.out, /await spec close-out/);
+});
+test("C4 (a): review rows do not hold the close-out back, and unticked review rows never fail", () => {
+  const r = run([project((d) => { writeSpec(d, "No amendment."); review(d, { done: false, record: "" }); sub(d, "index.md", "## Frontier\n\nnone", "## Frontier\n\n01R"); }), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /1 sent to grill row\(s\) await spec close-out/);
+});
+test("C4 status syntax: sent to grill (owner: <why>) and decided (advisory: owner review, <date>)", () => {
+  const owner = run([project((d) => { writeSpec(d, "No amendment."); setStatus(d, "sent to grill (owner: needs a device test)"); }), "--records", "tasks/demo"]);
+  assert.equal(owner.code, 0, owner.out);
+  assert.match(owner.out, /^advisory: .*1 sent to grill \(owner: …\) row\(s\) wait for the Decision owner/m);
+  assert.doesNotMatch(owner.out, /await spec close-out/);
+  const unlisted = run([project((d) => setStatus(d, "decided (advisory: owner review, 2026-12-18)")), "--records", "tasks/demo"]);
+  assert.equal(unlisted.code, 0, unlisted.out);
+  assert.match(unlisted.out, /^advisory: .*row 01-verify-abc1234-verification\.md SQ1 is decided as an advisory owner review, but `## Owner review \(advisory\)` has no item for it/m);
+  const listed = run([project((d) => {
+    setStatus(d, "decided (advisory: owner review, 2026-12-18)");
+    appendFileSync(join(d, "index.md"), "\n## Owner review (advisory)\n\n- 01-verify-abc1234 SQ1: is stuck really unreachable · tasks/demo/01-verify-abc1234-verification.md · status: pending\n- 01R: look at the screenshot · ~/scratch/01R · status: reviewed 2026-12-18\n");
+  }), "--records", "tasks/demo"]);
+  assert.equal(listed.code, 0, listed.out);
+  assert.doesNotMatch(listed.out, /has no item for it/);
+  assert.match(listed.out, /^advisory: .*Owner review \(advisory\) has 1 pending item\(s\) for the Decision owner/m);
+  const bad = run([project((d) => setStatus(d, "decided (advisory: later)")), "--records", "tasks/demo"]);
+  assert.equal(bad.code, 1, bad.out);
+  assert.match(bad.out, /status "decided \(advisory: later\)" must be exactly decided \(advisory: owner review, <YYYY-MM-DD>\)/);
+  const badOwner = run([project((d) => setStatus(d, "sent to grill (owner)")), "--records", "tasks/demo"]);
+  assert.equal(badOwner.code, 1, badOwner.out);
+});
+const AMEND = "**Amendment 2026-12-17 (delegated).** Ticket 01's verification (`01-verify-abc1234-verification.md`) sent one spec question to grill. SQ1: stuck is reachable. The delegate answered Q50.\n- [Q50] Stuck is reachable on level 06 only.";
+test("C4 (b) red: an Amendment note citing a record SQn whose row is still sent to grill", () => {
+  const r = run([project((d) => writeSpec(d, AMEND)), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.equal(errors(r.out).length, 1, r.out);
+  assert.match(r.out, /index\.md:\d+: Open spec questions row 01-verify-abc1234-verification\.md SQ1 is still "sent to grill", but docs\/specs\/0001-demo\.md:5 answers it in a spec amendment; write decided \(spec amendment <date> Qn\)/);
+  const owner = run([project((d) => { writeSpec(d, AMEND); setStatus(d, "sent to grill (owner: why)"); }), "--records", "tasks/demo"]);
+  assert.equal(owner.code, 1, owner.out);
+  const ok = run([project((d) => { writeSpec(d, AMEND); setStatus(d, "decided (spec amendment 2026-12-17 Q50)"); }), "--records", "tasks/demo"]);
+  assert.equal(ok.code, 0, ok.out);
+  assert.deepEqual(advisories(ok.out), [], ok.out);
+});
+test("C4 (b): `answers: <record> SQn` anywhere answers it; an amendment with answers: cites other items only as background", () => {
+  const answers = run([project((d) => writeSpec(d, "Rule 6 changed. answers: 01-verify-abc1234-verification.md SQ1.")), "--records", "tasks/demo"]);
+  assert.equal(answers.code, 1, answers.out);
+  assert.match(answers.out, /SQ1 is still "sent to grill", but docs\/specs\/0001-demo\.md:5 answers it/);
+  const background = run([project((d) => writeSpec(d, "**Amendment 2026-12-18.** Background: `01-verify-abc1234-verification.md` SQ1 stays with the owner.\n- [Q60] answers: 02-verify-abc1234 SQ1.")), "--records", "tasks/demo"]);
+  assert.equal(background.code, 0, background.out);
+  const otherSpec = run([project((d) => writeSpec(d, "**Amendment 2026-12-18.** This closes `03-verify-2ed92cf-verification.md` SQ1 of spec 0002.")), "--records", "tasks/demo"]);
+  assert.equal(otherSpec.code, 0, otherSpec.out);
+  const prose = run([project((d) => writeSpec(d, "Ticket 01's verification (`01-verify-abc1234-verification.md`) raised SQ1, outside any amendment note.")), "--records", "tasks/demo"]);
+  assert.equal(prose.code, 0, prose.out);
+});
+test("C4 (b): a spec the index cannot point to is skipped with an advisory", () => {
+  const r = run([project(), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^advisory: tasks\/demo\/index\.md: rule \(b\) skipped: the spec named on the index's `Spec:` line cannot be read/m);
+  const link = run([project((d) => { writeSpec(d, AMEND); sub(d, "index.md", "Spec: docs/specs/0001-demo.md", "Spec: [docs/specs/0001-demo.md](../../docs/specs/0001-demo.md)"); }), "--records", "tasks/demo"]);
+  assert.equal(link.code, 1, link.out);
+  assert.match(link.out, /answers it in a spec amendment/);
+});
+test("C4 (c): a .md path in decided (<where>) must exist", () => {
+  const red = run([project((d) => setStatus(d, "decided (docs/specs/9999-none.md)")), "--records", "tasks/demo"]);
+  assert.equal(red.code, 1, red.out);
+  assert.equal(errors(red.out).length, 1, red.out);
+  assert.match(red.out, /row 01-verify-abc1234-verification\.md SQ1: decided \(…\) names docs\/specs\/9999-none\.md, which does not exist from the repo root or tasks\/demo\//);
+  const root = run([project((d) => { writeSpec(d, "No amendment."); setStatus(d, "decided (docs/specs/0001-demo.md, Q50)"); }), "--records", "tasks/demo"]);
+  assert.equal(root.code, 0, root.out);
+  const folder = run([project((d) => setStatus(d, "decided (see 01-demo.md)")), "--records", "tasks/demo"]);
+  assert.equal(folder.code, 0, folder.out);
+  const noPath = run([project((d) => setStatus(d, "decided (01 Record)")), "--records", "tasks/demo"]);
+  assert.equal(noPath.code, 0, noPath.out);
+});
+test("A1: once every implementing row is ticked an open row fails, even with a review row unticked", () => {
+  const r = run([project((d) => { setStatus(d, "open"); review(d, { done: false, record: "" }); sub(d, "index.md", "## Frontier\n\nnone", "## Frontier\n\n01R"); }), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /every ticket row is ticked, but Open spec questions row "01-verify-abc1234-verification\.md SQ1" is still open/);
+});
+
+// NNR relaxation: a delegate's advisory observation never counts as the owner's check.
+const ADV = "- Manual check (advisory): 2026-12-18 coordinator: the outline reads at arm's length · ~/scratch/01R/sel.png";
+test("NNR: a ticked review row with only a delegate's Manual check (advisory) line is advisory, exit 0", () => {
+  const r = run([project((d) => review(d, { record: ADV })), "--records", "tasks/demo"]);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^advisory: tasks\/demo\/index\.md:\d+: review row 01R is ticked with only "coordinator"'s `Manual check \(advisory\):` line\(s\); the Decision owner "alice" has not confirmed it/m);
+  const marked = run([project((d) => review(d, { record: "- Manual check (advisory): 2026-12-18 coordinator (delegated by alice, AGENTS.md): ok." })), "--records", "tasks/demo"]);
+  assert.equal(marked.code, 0, marked.out);
+  const withOwner = run([project((d) => review(d, { record: `${ADV}\n- Manual check: 2026-12-19 alice: agreed.` })), "--records", "tasks/demo"]);
+  assert.equal(withOwner.code, 0, withOwner.out);
+  assert.doesNotMatch(withOwner.out, /has not confirmed it/);
+  const unticked = run([project((d) => { review(d, { done: false, record: ADV }); sub(d, "index.md", "## Frontier\n\nnone", "## Frontier\n\n01R"); }), "--records", "tasks/demo"]);
+  assert.equal(unticked.code, 0, unticked.out);
+  assert.doesNotMatch(unticked.out, /review row 01R/);
+});
+test("NNR red: a non-owner Manual check: line without (advisory) still fails, as do strangers and bad dates", () => {
+  const plain = run([project((d) => review(d, { record: "- Manual check: 2026-12-18 coordinator: looks right." })), "--records", "tasks/demo"]);
+  assert.equal(plain.code, 1, plain.out);
+  assert.match(plain.out, /review row 01R is ticked, but a `Manual check:` line is signed by "coordinator"; only the Decision owner "alice" signs a manual check/);
+  const mixed = run([project((d) => review(d, { record: `${ADV}\n- Manual check: 2026-12-18 coordinator: looks right.` })), "--records", "tasks/demo"]);
+  assert.equal(mixed.code, 1, mixed.out);
+  const stranger = run([project((d) => review(d, { record: "- Manual check (advisory): 2026-12-18 mallory: fine." })), "--records", "tasks/demo"]);
+  assert.equal(stranger.code, 1, stranger.out);
+  assert.match(stranger.out, /`Manual check \(advisory\):` line is written by "mallory", who is neither the Decision owner nor a listed delegate/);
+  const date = run([project((d) => review(d, { record: "- Manual check (advisory): 2026-13-01 coordinator: fine." })), "--records", "tasks/demo"]);
+  assert.equal(date.code, 1, date.out);
+  assert.match(date.out, /impossible date 2026-13-01/);
+});
+
+// O5: a ship note's status words equal the index's
+const o5 = (sq) => project((d) => {
+  sub(d, "01-verify-abc1234-verification.md", "- SQ1: rule 6 stuck can never be reached in play (exhaustive search).", "- SQ1: a.\n- SQ2: b.");
+  sub(d, "index.md", ROW, "| 01-verify-abc1234-verification.md SQ1 | a | sent to grill |\n| 01-verify-abc1234-verification.md SQ2 | b | open |\n| spec OQ1 | c | decided (01 Record) |");
+  writeFileSync(join(d, "43-ship-abc1234.md"), note(sq));
+  untick03(d); // an open row needs an unticked implementing row (A1)
+});
+for (const sq of [
+  "01-verify-abc1234 SQ1 (stuck; sent to grill), SQ2 (open); spec OQ1 (decided, 01 Record)",
+  "01-verify-abc1234 SQ1, both \"sent to grill\"; also open: 01-verify-abc1234 SQ2. Spec OQ1 is decided in the 01 Record.",
+  "01-verify-abc1234 SQ1 (the 12 open tray slots), SQ2 (row still open)",
+  "01-verify-abc1234 SQ1 (stuck), SQ2 (two-step), spec OQ1",
+  "01-verify-abc1234-verification.md SQ1 still \"sent to grill\" although the amendment is merged; SQ2, SQ7 (open)",
+]) {
+  test(`O5 green: ${sq}`, () => {
+    const r = run([o5(sq), "--records", "tasks/demo"]);
+    assert.equal(r.code, 0, r.out);
+  });
+}
+test("O5 red: also open: <items> when the index says sent to grill (bead-sort 05-ship-125e592 line 18)", () => {
+  const r = run([o5("01-verify-abc1234 SQ2 (lowest 2.60:1), both open; also open: 01-verify-abc1234 SQ1 (SQ1's check now exists in `e2e/symbols.spec.ts`, row still open)."), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.equal(errors(r.out).length, 1, r.out);
+  assert.match(r.out, /43-ship-abc1234\.md:5: calls 01-verify-abc1234-verification\.md SQ1 "open", but index\.md has "sent to grill"; copy the index's status word/);
+});
+test("O5 red: a parenthetical status, and decided vs open", () => {
+  const r = run([o5("01-verify-abc1234 SQ1, SQ2 (open); spec OQ1 (open)"), "--records", "tasks/demo"]);
+  assert.equal(r.code, 1, r.out);
+  assert.equal(errors(r.out).length, 2, r.out);
+  assert.match(r.out, /calls 01-verify-abc1234-verification\.md SQ1 "open", but index\.md has "sent to grill"/);
+  assert.match(r.out, /calls spec OQ1 "open", but index\.md has "decided \(01 Record\)"/);
+});
+test("O5: a committed ship note is read against the index at its own commit; an uncommitted one against the working tree", () => {
+  const dir = o5("01-verify-abc1234 SQ2 (open)");
+  const git = (...a) => { const r = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git("init", "-q"); git("add", "."); git("commit", "-qm", "record commit with the ship note");
+  const d = join(dir, "tasks/demo");
+  sub(d, "index.md", "| 01-verify-abc1234-verification.md SQ2 | b | open |", "| 01-verify-abc1234-verification.md SQ2 | b | sent to grill |");
+  git("commit", "-qam", "later: SQ2 sent to grill");
+  const later = run([dir, "--records", "tasks/demo"]);
+  assert.equal(later.code, 0, later.out);
+  assert.equal(run([dir, "--records", "tasks/demo", "--rev", "HEAD"]).code, 0);
+  writeFileSync(join(d, "43-ship-abc1234.md"), note("01-verify-abc1234 SQ2 (open), edited"));
+  const edited = run([dir, "--records", "tasks/demo"]);
+  assert.equal(edited.code, 1, edited.out);
+  assert.match(edited.out, /calls 01-verify-abc1234-verification\.md SQ2 "open", but index\.md has "sent to grill"/);
+  git("commit", "-qam", "note rewritten after the status change");
+  const atRev = run([dir, "--records", "tasks/demo", "--rev", "HEAD"]);
+  assert.equal(atRev.code, 1, atRev.out);
+  assert.match(atRev.out, /index\.md at the note's commit [0-9a-f]{12} has "sent to grill"/);
+});

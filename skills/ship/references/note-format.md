@@ -26,13 +26,14 @@ Safety fact: <fact> — proved (<command, result>) | unproven (<why>)
 - independent verification outstanding: <tickets with only a self-check: rerun verify in a fresh session> | none
 - not verified: <inconclusive and not-run criteria> | none
 - open must-fix: <list> | none
-- open spec questions: <record SQn, short text, from the index at Head> | none (write an item the index at Head has no row for as `<record> SQn is missing from the index`)
+- open spec questions: <record SQn, short text, status word copied from the index at Head> | none (write an item the index at Head has no row for as `<record> SQn is missing from the index`)
 - independent-model review (one-way door only): recorded (<record>) | waived by the user (<record>) | outstanding: not ready to merge | recommended
 ```
 
 - The section is 15 lines at most, counting only non-blank lines; blank lines do not count. Each field has at most 2 sentences. For a stale record, put the changed files on the "not verified" line.
 - Every ticket in the change appears once in the Verify records line. Write one "verify NN" line for each ticket whose record is failing, missing, stale, partial or a self-check; when that would pass 15 lines, group tickets by state on one line ("stale: 02, 05").
 - A self-check is labelled self-check and never counted under "verified".
+- On "open spec questions", a status word given for an item (`open`, `sent to grill`, `decided`) is the index's word for that row at Head, copied, never paraphrased: a `sent to grill` row is not "open". An item may go without a status word. The record check compares the words with the index at the note's commit.
 - "open must-fix" is exactly `none`, or the findings; a sentence starting with "none", or items under `none`, count as open.
 - Keep headings and field names in English; write the content in the language of the PR.
 - Put summaries and evidence file paths, not full logs.

@@ -47,11 +47,12 @@ test("identity lines are documented where they are written and read", () => {
   assert.match(read("skills/verify/references/stored-state.md"), /exactly the name on the AGENTS\.md `Decision owner:` line/);
 });
 
-test("round 2 C2: manual checks are review rows signed only by the Decision owner", () => {
+test("round 2 C2: manual checks are review rows; only the Decision owner signs a Manual check: line", () => {
   const index = read("skills/break-down/references/ticket-index.md");
   assert.match(index, /^\| 01R \| \[<manual check> review\]\(01R-<slug>\.md\) \| 01 \| two-way \| \[ \] \|$/m);
-  assert.match(index, /owner the Decision owner only/);
-  assert.match(index, /A delegate never signs it, and a `User decision:` line does not replace it/);
+  // Round 3 relaxed the review row (a delegate may write an advisory observation), not the owner's signature.
+  assert.match(index, /Only the Decision owner signs `- Manual check: <YYYY-MM-DD> <Decision owner>: <result>`/);
+  assert.match(index, /A delegate never writes a plain `Manual check:` line, and a `User decision:` line replaces neither/);
   assert.match(index, /Frontier is never "none" while any row, review rows included, is unticked/);
   assert.match(step(read("skills/break-down/SKILL.md"), 3), /Give every named manual check its own review row/);
   assert.match(read("skills/verify/references/record-rules.md"), /do not mark the criterion inconclusive for it/);
@@ -80,6 +81,62 @@ test("round 2 C4: preflight.mjs is the preflight, before dispatch and in step 1"
   assert.match(pf, /does not dispatch while a needed operation is refused/);
   assert.match(read("skills/feedback/SKILL.md"), /\[preflight\.mjs\]\(\.\.\/verify\/scripts\/preflight\.mjs\)/);
   assert.match(step(read("skills/feedback/SKILL.md"), 1), /Run \[preflight\.mjs\]/);
+});
+
+test("round 3: three blocking levels; only one-way doors block, advisory lines never fail", () => {
+  const close = read("skills/break-down/references/spec-close-out.md");
+  assert.match(close, /^- Hard block: a one-way door\. Only the Decision owner signs the independent review waiver/m);
+  assert.match(close, /^- Contradiction: records that disagree, .*ship note whose status word differs from the index\. The record check fails these\./m);
+  assert.match(close, /^- Advisory: unfinished but reversible work, .*prints `advisory:` lines and still exits 0\. These never block a tick, a merge or the next round\./m);
+  const index = read("skills/break-down/references/ticket-index.md");
+  assert.match(index, /it must exit 0, and its `advisory:` lines say what is still owed without failing it/);
+  assert.match(index, /closed by the spec close-out in \[spec-close-out\.md\]\(spec-close-out\.md\)/);
+  // The waiver stays a hard block.
+  assert.match(read("skills/verify/references/stored-state.md"), /A delegate never signs a waiver\./);
+});
+
+test("round 3 C4: non-blocking spec close-out, Owner review list, status syntax", () => {
+  const close = read("skills/break-down/references/spec-close-out.md");
+  assert.match(close, /^## Owner review \(advisory\)\n- <row or item>: <what to look at> · <evidence path> · status: pending \| reviewed <YYYY-MM-DD>$/m);
+  assert.match(close, /Trigger: the last implementing row \(not a review row\) is ticked\. Frontier may say `spec close-out: grill on <n> rows`; it is a hint, not a condition\./);
+  assert.match(close, /One grill amendment answers every `sent to grill` row and every undecided `spec OQn`\. The change that edits the spec sets each answered row to `decided \(spec amendment <date> Qn\)`/);
+  assert.match(close, /answer every reversible question by its `Recommended:` answer/);
+  assert.match(close, /Write it as `decided \(advisory: owner review, <YYYY-MM-DD>\)` and add it to Owner review/);
+  assert.match(close, /Only a one-way-door question waits for the owner, written `sent to grill \(owner: <why>\)`/);
+  assert.match(close, /`decided \(owner accepts as open, <YYYY-MM-DD>\)`/);
+  assert.match(close, /The close-out never blocks a review row's tick, a merge or the next round/);
+  assert.match(close, /Pending items are reported as advisory and never fail the check/);
+  const index = read("skills/break-down/references/ticket-index.md");
+  assert.match(index, /Status `open`, `sent to grill`, `sent to grill \(owner: <why>\)` or `decided \(<where>\)`/);
+  assert.match(index, /Before the last implementing row \(not a review row\) is ticked, no row is still `open`/);
+  assert.match(index, /A `\.md` path inside `decided \(<where>\)` must exist/);
+});
+
+test("round 3 C4: grill hands an amendment back with answers: <record> SQn", () => {
+  const s6 = step(read("skills/grill/SKILL.md"), 6);
+  assert.match(s6, /^- Amendment hand-back: .*add a note `Amendment <YYYY-MM-DD>` with `answers: <record> SQn` for each index row it answers; a row cited only for background gets no `answers:`/m);
+  assert.match(s6, /In the same change, set each answered row to `decided \(spec amendment <date> Qn\)`/);
+  assert.match(s6, /stale \(such as a Covers line\) in that ticket's Record, but never edit acceptance text that was already verified/);
+  assert.match(doneWhen(s6), /every row an amendment answers has an `answers:` line and is decided in the same change/);
+  assert.doesNotMatch(read("skills/grill/SKILL.md"), /Witness/);
+});
+
+test("round 3 NNR: review rows do not hold the spec open; a delegate writes Manual check (advisory)", () => {
+  const index = read("skills/break-down/references/ticket-index.md");
+  assert.doesNotMatch(index, /The spec is complete only when every review row is ticked/);
+  assert.doesNotMatch(index, /owner the Decision owner only/);
+  assert.match(index, /A delegate may write `- Manual check \(advisory\): <YYYY-MM-DD> <delegate>: <notes>` instead/);
+  assert.match(index, /An unticked review row does not hold the spec open\./);
+  const close = read("skills/break-down/references/spec-close-out.md");
+  assert.match(close, /It is an observation, not the owner's confirmation, and it does not tick the row by itself\./);
+  assert.match(close, /A ticked review row with only advisory lines is reported as advisory until the owner signs\. A plain `Manual check:` line signed by anyone but the owner fails the check\./);
+});
+
+test("round 3 O5: ship notes copy the index's status words", () => {
+  const note = read("skills/ship/references/note-format.md");
+  assert.match(note, /- open spec questions: <record SQn, short text, status word copied from the index at Head>/);
+  assert.match(note, /copied, never paraphrased: a `sent to grill` row is not "open"\. An item may go without a status word/);
+  assert.match(step(read("skills/ship/SKILL.md"), 5), /with each row's status word copied from the index \(`open`, `sent to grill`\), never reworded/);
 });
 
 test("round 2 A1–A6 amendments are in the skill text", () => {
