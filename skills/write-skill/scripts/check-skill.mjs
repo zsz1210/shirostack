@@ -30,7 +30,7 @@ Options (flag, then environment variable, then default):
   --max-body-lines N               SKILL_CHECK_MAX_BODY_LINES              60
   --max-reference-lines N          SKILL_CHECK_MAX_REFERENCE_LINES         40
         line limit for each .md file under references/
-  --deny a,b,c                     SKILL_CHECK_DENY                        workkeel
+  --deny a,b,c                     SKILL_CHECK_DENY                        none
         case-insensitive whole-word tool names; replaces the default list
   -h, --help                       show this help
 
@@ -45,7 +45,7 @@ function parseArgs(argv, env) {
     maxUserDescriptionBytes: env.SKILL_CHECK_MAX_USER_DESCRIPTION_BYTES ?? "none",
     maxBodyLines: env.SKILL_CHECK_MAX_BODY_LINES ?? "60",
     maxReferenceLines: env.SKILL_CHECK_MAX_REFERENCE_LINES ?? "40",
-    deny: env.SKILL_CHECK_DENY ?? "workkeel",
+    deny: env.SKILL_CHECK_DENY ?? "",
     paths: [],
     help: false,
   };

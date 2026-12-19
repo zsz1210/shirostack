@@ -51,17 +51,17 @@ for (const [name, pattern] of errorCases) {
 
 const warningCases = [
   ["long-description", /description is 369 bytes, over the 300-byte budget for model-invoked skills/],
-  ["denylisted-tool", /SKILL\.md:6: hardcoded tool name "workkeel" \(2 occurrences\)/],
+  ["denylisted-tool", /SKILL\.md:6: hardcoded tool name "exampletool" \(2 occurrences\)/, ["--deny", "exampletool"]],
   ["long-body", /body is 61 lines, over the 60-line threshold/],
 ];
-for (const [name, pattern] of warningCases) {
+for (const [name, pattern, extra = []] of warningCases) {
   test(`warning: ${name} exits 0 normally and 1 with --strict`, () => {
-    const r = check([fixture(name)]);
+    const r = check([...extra, fixture(name)]);
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /^WARN /m);
     assert.equal(lines(r.out, "warning").length, 1, r.out);
     assert.match(r.out, pattern);
-    const strict = check(["--strict", fixture(name)]);
+    const strict = check(["--strict", ...extra, fixture(name)]);
     assert.equal(strict.code, 1, strict.out);
     assert.match(strict.out, /\(strict\)\. FAILED/);
   });
@@ -102,10 +102,20 @@ test("model-invoked description budget is configurable; flag beats env", () => {
   assert.match(check(["--max-description-bytes", "300", fixture("long-description")], { SKILL_CHECK_MAX_DESCRIPTION_BYTES: "400" }).out, /over the 300-byte budget/);
 });
 
+test("denylist is empty by default", () => {
+  const r = check([fixture("denylisted-tool")]);
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /hardcoded tool name/);
+});
+
 test("denylist is configurable and replaces the default", () => {
   const r = check(["--deny", "acmetool", fixture("denylisted-tool")]);
   assert.match(r.out, /hardcoded tool name "acmetool" \(1 occurrence\)/);
-  assert.doesNotMatch(r.out, /"workkeel"/);
+  assert.doesNotMatch(r.out, /"exampletool"/);
+  const env = check([fixture("denylisted-tool")], { SKILL_CHECK_DENY: "exampletool" });
+  assert.match(env.out, /hardcoded tool name "exampletool" \(2 occurrences\)/);
+  const both = check(["--deny", "acmetool", fixture("denylisted-tool")], { SKILL_CHECK_DENY: "exampletool" });
+  assert.doesNotMatch(both.out, /"exampletool"/);
   assertPass([fixture("denylisted-tool")], { SKILL_CHECK_DENY: "" });
 });
 
@@ -117,7 +127,7 @@ test("body line threshold is configurable", () => {
 test("a folder of skills checks every skill in it", () => {
   const r = check([fixtures]);
   assert.equal(r.code, 1);
-  assert.match(r.out, /^12 skills checked: 7 errors, 3 warnings\. FAILED$/m);
+  assert.match(r.out, /^12 skills checked: 7 errors, 2 warnings\. FAILED$/m);
 });
 
 test("a SKILL.md path works like its folder", () => {

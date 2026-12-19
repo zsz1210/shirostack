@@ -2,7 +2,7 @@
 
 shirostack is my own AI engineering workflow (codename: shirokuma).
 
-It uses [Workkeel](https://github.com/zsz1210/workkeel) for task coordination (contracts, handoff, review, acceptance) and adds the steps Workkeel does not cover.
+It covers the steps from project setup to release: grilling a change into an approved spec, breaking it into tickets, verifying each ticket, drafting the merge-risk note, triaging feedback and running retrospectives.
 
 ## Workflow
 
@@ -47,11 +47,3 @@ Everything else takes the full path: grill -> break-down -> build -> verify -> s
 A lightweight change re-escalates to the full path as soon as it touches stored state, a public interface or data format, auth, billing or permissions, or grows beyond its named files.
 
 Details: [skills/verify/references/lightweight.md](skills/verify/references/lightweight.md).
-
-## Using with Workkeel
-
-Projects that use Workkeel paste [docs/templates/workkeel-agents-snippet.md](docs/templates/workkeel-agents-snippet.md) into their AGENTS.md so grill writes the spec as a Workkeel task contract.
-
-## Planned
-
-- Move review-evidence's completeness rule (every must-fix has a repro, observed result, expected result and commit) into a fixed validator in Workkeel later; once it exists, the skill can shrink.
