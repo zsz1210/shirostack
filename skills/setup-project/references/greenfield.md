@@ -12,7 +12,7 @@ Read this when the user confirmed greenfield mode in step 1.
 
 - Keep the interview to at most one round. Fold the inputs above into the step 3 questions.
 - When a stack choice is hard to reverse, surprising without context, and the result of a real trade-off, propose an ADR for it.
-- Propose day-one checks: types or build, lint, at least one test that runs, the docs check in [docs-check.md](docs-check.md), and CI running the same command as the local gate.
+- Propose day-one checks: types or build, lint, at least one test that runs, and CI running the same command as the local gate.
 - For Conventions, ask where coding conventions will live. Record the answer or "none". Do not write the conventions.
 
 ## Outputs

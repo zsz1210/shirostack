@@ -1,3 +1,0 @@
-# 01 - Demo ticket 01
-
-Spec: docs/specs/0001-demo.md

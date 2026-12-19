@@ -4,9 +4,9 @@ Read this with [ticket-index.md](ticket-index.md) when the last implementing row
 
 ## Blocking levels
 
-- Hard block: a one-way door. Only the Decision owner signs the independent review waiver ([stored-state.md](../../verify/references/stored-state.md)); pushing, deploying and destructive operations stay the user's. The record check fails these.
-- Contradiction: records that disagree, such as a `decided (<where>)` naming a file that does not exist, or a row still `sent to grill` that the spec already answers. The record check fails these.
-- Advisory: unfinished but reversible work, such as a `sent to grill` row after the last implementing tick, a review row the owner has not confirmed, or a pending Owner review item. The record check prints `advisory:` lines and still exits 0. These never block a tick, a merge or the next round.
+- Hard block: a one-way door. Only the Decision owner signs the independent review waiver ([stored-state.md](../../verify/references/stored-state.md)); pushing, deploying and destructive operations stay the user's. These block until the owner signs.
+- Contradiction: records that disagree, such as a `decided (<where>)` naming a file that does not exist, or a row still `sent to grill` that the spec already answers. These block until the records agree.
+- Advisory: unfinished but reversible work, such as a `sent to grill` row after the last implementing tick, a review row the owner has not confirmed, or a pending Owner review item. Report these as advisory in the hand-back. These never block a tick, a merge or the next round.
 
 ## Spec close-out
 
@@ -20,7 +20,7 @@ Read this with [ticket-index.md](ticket-index.md) when the last implementing row
 
 ## Owner review (advisory)
 
-The last section of `index.md` lists what the Decision owner should look at after the round: advisory decisions, review rows, and any call that needed their taste. Pending items are reported as advisory and never fail the check.
+The last section of `index.md` lists what the Decision owner should look at after the round: advisory decisions, review rows, and any call that needed their taste. Pending items are reported as advisory and never block anything.
 
 ```markdown
 ## Owner review (advisory)
@@ -29,6 +29,6 @@ The last section of `index.md` lists what the Decision owner should look at afte
 
 ## Review rows
 
-- Only the Decision owner signs `- Manual check: <YYYY-MM-DD> <Decision owner>: <result>`, with the evidence path; that line records that the owner confirmed it. A `User decision:` line never replaces it, and a plain `Manual check:` line signed by anyone else fails the check.
-- A delegate may write `- Manual check (advisory): <YYYY-MM-DD> <delegate>: <notes>` with the evidence path: an observation, not the owner's confirmation. A two-way review row ticked with only such lines is reported as advisory until the owner signs; a one-way one fails the check.
+- Only the Decision owner signs `- Manual check: <YYYY-MM-DD> <Decision owner>: <result>`, with the evidence path; that line records that the owner confirmed it. A `User decision:` line never replaces it, and a plain `Manual check:` line signed by anyone else does not count.
+- A delegate may write `- Manual check (advisory): <YYYY-MM-DD> <delegate>: <notes>` with the evidence path: an observation, not the owner's confirmation. A two-way review row ticked with only such lines is reported as advisory until the owner signs; a one-way one stays blocked until the owner signs.
 - An unticked review row does not hold the spec open; list it in Frontier and in Owner review.

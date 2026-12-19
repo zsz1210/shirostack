@@ -12,7 +12,6 @@ Draft, for one change about to merge, the merge-risk section a reviewer needs: c
 - Read the project's AGENTS.md managed block for Task records, Conventions and ADRs, and any PR template. If Task records is "none" and the user named no folder, ask once in the first round.
 - Bind every judgement to the full head sha. Author claims in the PR text or evidence files are not evidence.
 - Run only checks that are safe under the rule in [verify](../verify/SKILL.md). When unsure, do not run it and mark the fact unproven.
-- Before running any check, run verify's permission preflight ([preflight.md](../verify/references/preflight.md)) for the operations you need.
 - A change on verify's lightweight path ([lightweight.md](../verify/references/lightweight.md)) needs no ship run: its light record is the merge-risk section, with a revert as the rollback. Run ship in full when a re-escalation trigger there holds, or when the user asks.
 
 ## 1. Pin the change
