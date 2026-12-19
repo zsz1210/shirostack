@@ -21,7 +21,7 @@ Two supporting skills are used across the workflow rather than at one step:
 
 | Skill | What it does | Sources |
 | --- | --- | --- |
-| [`setup-project`](skills/setup-project/SKILL.md) | Explores a project and, after one round of confirmation, writes an AGENTS.md managed block with pointers (specs, glossary, ADRs, task records, conventions, decision owner), a `GLOSSARY.md` and a measured quality baseline. With my approval it adds the docs check [`check-docs.mjs`](skills/setup-project/scripts/check-docs.mjs) as a gate step so the gate row and the baseline cannot drift. | [docs/setup-project-sources.md](docs/setup-project-sources.md) |
+| [`setup-project`](skills/setup-project/SKILL.md) | Explores a project and, after one round of confirmation, writes an AGENTS.md managed block with pointers (specs, glossary, ADRs, task records, conventions, decision owner), a `GLOSSARY.md` and a measured quality baseline. | [docs/setup-project-sources.md](docs/setup-project-sources.md) |
 | [`grill`](skills/grill/SKILL.md) | Interviews me before work starts until goal, scope and acceptance are settled, then drafts a spec where the project says specs go and marks it approved once I approve it. | [docs/grill-sources.md](docs/grill-sources.md) |
 | [`break-down`](skills/break-down/SKILL.md) | Splits an approved spec into vertical-slice tickets, each with its own acceptance checks, Blocked by, and door and blast radius, and writes an index that defines when a ticket is Done. Does not implement or dispatch. | [docs/break-down-sources.md](docs/break-down-sources.md) |
 | [`verify`](skills/verify/SKILL.md) | Checks one finished ticket at an exact commit in a clean worktree, gives every acceptance criterion one verdict, reruns the quality baseline, and writes a verification record. Read-only: it does not fix, tick or merge. | [docs/verify-sources.md](docs/verify-sources.md) |
@@ -47,10 +47,6 @@ Everything else takes the full path: grill -> break-down -> build -> verify -> s
 A lightweight change re-escalates to the full path as soon as it touches stored state, a public interface or data format, auth, billing or permissions, or grows beyond its named files.
 
 Details: [skills/verify/references/lightweight.md](skills/verify/references/lightweight.md).
-
-## About the record check
-
-[`skills/verify/scripts/check-records.mjs`](skills/verify/scripts/check-records.mjs) is a structural sanity check against accidental omissions (a missing record, field, row or decision line). It is not an adversarial security boundary: records edited on purpose to satisfy it will pass. See [skills/verify/references/record-rules.md](skills/verify/references/record-rules.md).
 
 ## Using with Workkeel
 

@@ -24,7 +24,7 @@ Check: <the acceptance check, its command or observation, and the result>
 ```
 
 - Done when the gate passes at the candidate, the diff stays within Files and the check passes.
-- The session that made the change may write and check it: no fresh-session verify, independent review, probe, spec close-out or ship note. The record check reads only spec folders, so it skips this file, and a Task records folder that holds only light records passes it.
+- The session that made the change may write and check it: no fresh-session verify, independent review, probe, spec close-out or ship note.
 - Merge risk is the record itself, with a revert of the candidate's commits as the rollback.
 
 ## Re-escalate

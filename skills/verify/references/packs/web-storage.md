@@ -25,4 +25,4 @@ Start values include strings a `JSON.parse` round trip changes: a big integer, `
 
 ## Local server (Vite)
 
-The AGENTS.md `preflight-server` row for a Vite app: `--setup "ln -s <repo>/node_modules node_modules" --server "npx --no-install vite --host 127.0.0.1 --port <free> --strictPort"`. Linking `node_modules` keeps the fresh worktree off the registry.
+To start a Vite app's local server in a fresh worktree, link the dependencies first (`ln -s <repo>/node_modules node_modules`), then run `npx --no-install vite --host 127.0.0.1 --port <free> --strictPort`. Linking `node_modules` keeps the fresh worktree off the registry.

@@ -33,7 +33,7 @@ Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong> · S
 
 - An acceptance check is a command or steps whose result someone else can observe. Never write a vague check such as "confirm it works".
 - Mark a write path or risk you inferred because the spec lacked it with "(inferred)", for example `Door: two-way (inferred)`.
-- The record check reads only, outside code fences: the `Door:` line under `## Risk`, `Manual check:` lines under `## Acceptance checks`, and `User decision:`, `Manual check:` and `Manual check (advisory):` lines under `## Record`.
+- Write the `Door:` line under `## Risk`, `Manual check:` lines under `## Acceptance checks`, and `User decision:`, `Manual check:` and `Manual check (advisory):` lines under `## Record`, outside code fences. Lines anywhere else do not count.
 - A ticket carries enough to start from it alone and points to the spec instead of copying it.
 - A review row's file `NNR-<slug>.md` has the same sections: Acceptance checks holds only `- Manual check: <what is looked at, on which surface, where the evidence goes>`, Blocked by is NN, Door two-way; its Record gets the lines in [spec-close-out.md](spec-close-out.md), Review rows.
 - A stored-data ticket that check 10 of [ticket-checks.md](ticket-checks.md) gives a probe (every one but a low-stakes one) names it under Acceptance checks, for example `- Probe: 300 seeded runs (seed 42), two store instances, 20 % of reads, writes and lock requests failing; no saved item lost, unread value unchanged; kills: reserialize, early-clear, write-after-failed-read, unlocked-copy, event-trust`, with the planted bugs from verify's [probe-kill-set.md](../../verify/references/probe-kill-set.md).
