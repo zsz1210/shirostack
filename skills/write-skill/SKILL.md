@@ -5,15 +5,15 @@ description: "Writing agent instructions. Use when creating, editing, or reviewi
 
 # write-skill
 
-Write or review a document an agent follows, so the agent takes the same path every run.
+Write or review an instruction document so an agent reaches the right outcome reliably without over-constraining how it solves the task.
 
-For AGENTS.md or CLAUDE.md, run steps 3 and 5 only.
+For AGENTS.md or CLAUDE.md, run items 3 and 5 only.
 
 ## 1. Decide whether a new skill is needed
 
-A skill does one job. List the existing skills that touch this job and try to compose them: call them in sequence, or add one step to one of them.
+A skill does one job. List the existing skills that touch this job and try to compose them: call them in sequence, or add one part to an existing skill.
 
-Done when you have written down why the existing skills cannot be composed for this job. If they can, stop here and propose the composition instead.
+Done when you have written down why existing skills cannot be composed for this job. If they can, stop here and propose the composition instead.
 
 ## 2. Choose invocation
 
@@ -26,17 +26,18 @@ Done when the choice and its reason are stated and the description follows the m
 
 ## 3. Write the body
 
-- Write ordered steps. End each step with "Done when ..." and a condition someone else could check.
-- Keep in the body what every run needs. Move what only some runs need into `references/` and link it with the condition for reading it.
+- Lead with the goal, the reason behind each kept rule, and checkable completion criteria ("Done when ...").
+- Prescribe ordered steps only when order, completeness, or safety genuinely requires them (e.g. destructive commands, sign-in, approval gates); otherwise state the target outcome and boundaries.
+- Keep in the body what every run needs. Move situational details into `references/` and link them with the condition for reading them.
 - Put content that changes what the agent does in the skill (body or `references/`). Put sources, rationale and research notes in `docs/`, not in the skill.
-- Point to where the project records its tool names, paths and commands (root docs, AGENTS.md, CLAUDE.md, config) instead of writing them into the skill. Add a setup pointer only when the skill cannot work without that config.
+- Point to where the project records its tool names, paths and commands (root docs, AGENTS.md, CLAUDE.md, config) instead of hardcoding them. Add a setup pointer only when the skill cannot work without that config.
 - Link another skill by its path and say when to call it, instead of copying its text.
 - Put personal preferences in the project's AGENTS.md or CLAUDE.md.
 - One instruction per sentence, condition first, one name per thing. State the behavior you want.
 - When the same rule needs writing a second time, turn it into a lint, test or script.
 - Delete every sentence that does not change what the agent does.
 
-Done when every step has a checkable completion condition, situational content sits in `references/`, and no project-specific tool name, path or command remains.
+Done when every required outcome has a checkable completion condition, ordered steps appear only where order or safety matters, situational content sits in `references/`, and no project-specific tool name, path or command remains.
 
 ## 4. Run the check script
 
@@ -46,6 +47,6 @@ Done when the script exits 0.
 
 ## 5. Trial run
 
-Give the skill one real task and follow it as written. Record the task, what happened at each step, and where it went off course, wherever the project keeps task results (a PR description works). Fix the skill and run again. For an important change, run the old and new versions on the same task and have someone compare the two results without knowing which is which.
+Give the skill one real task and follow it as written. Record the task, what happened, and where it went off course, wherever the project keeps task results (a PR description works). Fix the skill and run again. For an important change, run the old and new versions on the same task and have someone compare the two results without knowing which is which.
 
 Done when at least one real scenario has run and its result is recorded, plus a blind old-vs-new comparison for an important change.
