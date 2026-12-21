@@ -7,7 +7,6 @@ disable-model-invocation: true
 # grill
 
 The spec is the agreement on what the work is, made before work starts.
-
 Read where the project's AGENTS.md, CLAUDE.md or docs say specs and the glossary go, and the spec format. If they do not say, ask the user in the first round and record the answer.
 
 ## 1. Build the design tree
@@ -20,8 +19,9 @@ Each decision branches into the decisions that depend on it. The frontier is eve
 4. Acceptance criteria: each criterion as an outcome, and how it is verified. Process rules (review rounds, who signs) are never criteria.
 5. What will change: the write paths.
 6. Risk: how hard it is to undo (one-way or two-way), what else it can break, and the stakes: what does the user lose if this fails?
+7. When the work substantially changes gameplay, controls, interactions or visual direction: which product assumption, if wrong, would overturn most of the round, and what is the cheapest early check of it before a full build, such as one representative screen or one playable or interactive slice?
 
-Done when the tree holds these six decisions plus every field the project's spec format requires, and the frontier is listed.
+Done when the tree holds these six decisions, plus decision 7 when it applies, plus every field the project's spec format requires, and the frontier is listed.
 
 ## 2. Ask in rounds
 
