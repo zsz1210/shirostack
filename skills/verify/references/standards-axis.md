@@ -4,7 +4,7 @@ Read this in step 5.
 
 ## Baseline regressions
 
-Read the Quality baseline pointer. Rerun, in the worktree, every check whose status is `pass`, using the safe-check rule. A check that goes from pass to fail is a must-fix; its repro is the command and the failing output. Report checks whose baseline status is not `pass` (fail, skip, not run, missing, planned) with their current result, but do not blame them on this change. If the baseline is older than base, also run each check that fails on the candidate on base before calling it a regression.
+Read the Quality baseline pointer. Rerun, in the worktree, every check whose status is `pass`, using the safe-check rule, unless the project's rules declare verification tiers; then rerun the passing checks the declared tier for this change requires. A check the tier defers is recorded as `not run: due at <the point the project names>`. It never counts as pass, and it does not lower this axis's verdict, which rests on the checks the tier requires. The ticket that names the deferred check cannot defer it. When no ticket or acceptance point names it, report that as a finding. A check that goes from pass to fail is a must-fix; its repro is the command and the failing output. Report checks whose baseline status is not `pass` (fail, skip, not run, missing, planned) with their current result, but do not blame them on this change. If the baseline is older than base, also run each check that fails on the candidate on base before calling it a regression.
 
 ## Conventions
 

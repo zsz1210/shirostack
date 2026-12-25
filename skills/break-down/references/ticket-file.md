@@ -16,7 +16,7 @@ Status: ready
 - [derived: <reason>] <criterion this slice needs>
 
 ## Acceptance checks
-- <command from the AGENTS.md Commands table, or concrete observation steps>
+- [A2] <command narrowed to the named tests, or concrete observation steps>: <test classes or tests, "(new)" if not written yet>
 
 ## Expected write paths
 - <file path>
@@ -31,7 +31,7 @@ Door: <one-way | two-way> · Blast radius: <what breaks if this goes wrong> · S
 <empty at first; later `- User decision: <YYYY-MM-DD> <who>: <kind>[ <candidate sha>]: <what>` lines go here>
 ```
 
-- An acceptance check is a command or steps whose result someone else can observe. Never write a vague check such as "confirm it works".
+- An acceptance check is a command or steps whose result someone else can observe. Never write a vague check such as "confirm it works". The named tests are the default scope while building and fixing this ticket, plus any test that failed and the tests of anything else the fix touches; a wider run needs a project rule, cited in the Record.
 - Mark a write path or risk you inferred because the spec lacked it with "(inferred)", for example `Door: two-way (inferred)`.
 - Write the `Door:` line under `## Risk`, `Manual check:` lines under `## Acceptance checks`, and `User decision:`, `Manual check:` and `Manual check (advisory):` lines under `## Record`, outside code fences. Lines anywhere else do not count.
 - A ticket carries enough to start from it alone and points to the spec instead of copying it.
