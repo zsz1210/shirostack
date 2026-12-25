@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # break-down
 
-Turn one approved spec into tickets that an executor can start from one ticket plus the spec pointer. Do not implement or dispatch.
+Turn one approved spec into tickets that an executor can start from one ticket plus the spec pointer. Do not implement or dispatch. During a continuous run, also accept the `draft` spec that grill wrote in that run; it stays `draft` until the user approves it.
 
 - Never edit the spec or make a new product decision. When the spec is missing something, send the user back to [grill](../grill/SKILL.md).
 - Read the project's AGENTS.md managed block for Commands, Glossary, ADRs, Quality baseline, Task records and Conventions. If Task records is "none", ask the user in the first round and record the answer.
