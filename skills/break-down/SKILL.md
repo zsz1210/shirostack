@@ -40,7 +40,7 @@ Q1 - <title>: <question>
 -> Recommended: <answer>
 ```
 
-Until the user approves, write nothing. Only when the user explicitly asks to continue without stopping, you may write the tickets using each open question's recommended answer, and the report lists every decision made this way; stop and ask when a question is a one-way door, when acceptance criteria are missing, or when the answer depends on the user's taste. Without that explicit request, this approval pause stays.
+Until the user approves, write nothing. Only when the user explicitly asks to continue without stopping, you may write the tickets using each open question's recommended answer, and the report lists every decision made this way; stop and ask when a question is a one-way door, when acceptance criteria are missing, or when the answer depends on the user's taste. Without that explicit request, this approval pause stays. During a continuous run, the requirement that the user has approved the final list does not block writing the tickets, and the report lists the decisions made this way.
 
 Done when the user has approved the final list.
 
