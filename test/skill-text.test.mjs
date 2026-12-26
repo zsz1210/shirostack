@@ -64,8 +64,8 @@ test("the ticket-file Probe example kills only planted bugs the kill set or a pa
   for (const k of kills) assert.ok(defined.includes(k), `${k} is a defined planted bug`);
 });
 
-// Fix round 1 (stabilize-codex-review.md, MUST-FIX 9): whether a stored-data ticket gets a probe is decided in one
-// place, ticket-checks check 10 (which takes low stakes from verify's stored-state.md); the ticket template points there.
+// Whether a stored-data ticket gets a probe is decided in one place, ticket-checks check 10 (which takes low stakes
+// from verify's stored-state.md); the ticket template points there.
 test("the ticket template's probe line defers to ticket-checks check 10, which reads the stakes from stored-state.md", () => {
   const probe = read("skills/break-down/references/ticket-file.md").split("\n").find((l) => l.includes("- Probe:"));
   assert.match(probe, /\]\(ticket-checks\.md\)/);

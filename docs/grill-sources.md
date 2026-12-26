@@ -1,37 +1,25 @@
-# Grill sources
+# grill design notes
 
-> Design history: this file records the design rationale and history of grill. Current rules live in [skills/grill/SKILL.md](../skills/grill/SKILL.md); if the two differ, the skill wins.
+For maintainers: where the method in [grill](../skills/grill/SKILL.md) comes from, and the reasons behind it that still hold. Agents do not read this file. If it differs from the skill, the skill wins.
 
-For human maintainers: this records where the method in [grill](../skills/grill/SKILL.md) comes from and why it is written the way it is. Agents do not read it.
+## Sources
 
-1. Work a design tree in rounds: ask the whole frontier at once, each question with a recommended answer.
-   Source: Matt Pocock, `grilling` (github.com/mattpocock/skills).
-2. Sharpen terms against a glossary, record resolved terms, and write ADRs sparingly (hard to reverse, surprising without context, real trade-off).
-   Source: Matt Pocock, `domain-modeling` (github.com/mattpocock/skills).
-3. Restate the user's goal in your own words and get confirmation before closing.
-   Source: pstack, `in-your-own-words`, by Lauren Tan.
+- [mattpocock/skills](https://github.com/mattpocock/skills), `grilling`: a design tree worked in rounds, the whole frontier asked at once, and a recommended answer for each question.
+- [mattpocock/skills](https://github.com/mattpocock/skills), `domain-modeling`: sharpening terms against a glossary, and offering an ADR only for a decision that is hard to reverse, surprising without context and a real trade-off.
+- [pstack](https://github.com/cursor/plugins/tree/main/pstack), `in-your-own-words`: restating the user's goal and getting confirmation before closing.
 
-## Why the skill is generic
+License notices: [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-Earlier versions of grill named Workkeel, its commands and its task contract fields. The skill now produces a spec and writes it where the project's AGENTS.md or CLAUDE.md says, so it works in projects without Workkeel. Projects that use Workkeel paste [templates/workkeel-agents-snippet.md](templates/workkeel-agents-snippet.md) into their AGENTS.md; the template maps the old behavior onto the generic skill, with creation through the Workkeel task flow taking the place of writing a spec file.
+## Design reasons
 
-## Change: the skill now writes the spec
-
-The old grill only drafted: after approval, the spec came into existence when Workkeel created the task. The generic skill has no task system to rely on, so after the user approves the draft it writes the spec where the project says specs go. The approval gate is unchanged: nothing is written before the user approves.
-
-## Why it is user-invoked
-
-The interview spends the user's time, so only the user should start it, and no other skill calls it. To make it model-invoked, remove `disable-model-invocation: true` and rewrite the description as trigger situations.
-
-## Change after the bead-sort trial retro (2026-12-17)
-
-- **Approved status (E3, one-off).** The approved spec in the trial still said `Status: draft`, and feedback later reasoned from that word. grill now sets the approved status (`approved`, or the project's own word) when it writes the spec. Source: the trial retro `20261217-retro.md`, event E3.
-
-## Changes after the big review (2026-12-19)
-
-Source: the stabilization review of b7017fb (Codex and Claude, `shirostack-big-review-20261219`). In the bead-sort trial (R4), a settings store holding two booleans took six Codex review rounds and two owner interruptions; 5 of the 9 must-fix findings in reviews 1 to 5 came from earlier fixes, and the round cap was copied into the spec's AC8, the driver and a test, which read it three ways.
-- **Stakes beside the door.** Decision 6 now asks what the user loses if the change fails, so a low-stakes store does not get the full stored-data ceremony only because it is one-way.
-- **Conflicting-history table.** An absolute or cross-writer promise gets a small table of histories, what an observer sees after each and the action the promise requires. Two histories that look the same but need opposite actions make the promise impossible to implement, and the owner changes it before break-down instead of the reviewers finding it one round at a time.
-- **Outcomes only.** Acceptance criteria state outcomes; process rules such as the review round cap live only in verify's stored-state.md.
-- **Cross-model spec check** is recommended for a one-way spec with high stakes, before break-down.
-- **Same commit.** A spec decision and the spec edit it implies land in one commit, so no row waits in a "spec edit pending" state.
+- **User-invoked.** The interview spends the user's time, so only the user starts it.
+- **No tool names.** The project's AGENTS.md or CLAUDE.md says where specs go and in which format, so the skill works in any project.
+- **Nothing is written before approval, by default.** The spec is the agreement on what the work is.
+- **Continuous runs are opt-in.** When the user explicitly asks to continue without stopping, recommended answers stand in for the user's. The spec stays `draft` and the report lists those decisions, so approval is delayed and never assumed. One-way doors, missing acceptance criteria and matters of taste still stop the run, because a recommendation is a poor substitute there.
+- **An explicit approved status.** Later steps read the status word, so an approved spec must not still say `draft`.
+- **Stakes beside the door.** A change can be hard to undo and still cost little if it fails. Knowing both keeps a small setting from getting the checks meant for valuable data.
+- **A conflicting-history table for absolute promises.** Two histories can look the same to an observer and need opposite actions. No implementation can keep such a promise, and finding this during the interview is cheaper than finding it over several review rounds.
+- **A witness for numeric and "can happen" criteria.** It shows that the target can be met on the current code.
+- **Product assumptions first.** For a large change to gameplay, controls, interaction or visual direction, a cheap early check can overturn the round before the full build.
+- **Criteria state outcomes.** Process rules, such as a review round limit, live in one place in verify. Copies drift apart.
+- **A decision and its spec edit land in one commit,** so no record waits for an edit that never comes.
