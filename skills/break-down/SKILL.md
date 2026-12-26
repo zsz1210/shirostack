@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # break-down
 
-Turn one approved spec into tickets that an executor can start from one ticket plus the spec pointer. Do not implement or dispatch.
+Turn one approved spec into tickets that an executor can start from one ticket plus the spec pointer. Do not implement or dispatch. During a continuous run, also accept the `draft` spec that grill wrote in that run; it stays `draft` until the user approves it.
 
 - Never edit the spec or make a new product decision. When the spec is missing something, send the user back to [grill](../grill/SKILL.md).
 - Read the project's AGENTS.md managed block for Commands, Glossary, ADRs, Quality baseline, Task records and Conventions. If Task records is "none", ask the user in the first round and record the answer.
@@ -40,7 +40,7 @@ Q1 - <title>: <question>
 -> Recommended: <answer>
 ```
 
-Until the user approves, write nothing.
+Until the user approves, write nothing. Only when the user explicitly asks to continue without stopping, you may write the tickets using each open question's recommended answer, and the report lists every decision made this way; stop and ask when a question is a one-way door, when acceptance criteria are missing, or when the answer depends on the user's taste. Without that explicit request, this approval pause stays. During a continuous run, the requirement that the user has approved the final list does not block writing the tickets, and the report lists the decisions made this way.
 
 Done when the user has approved the final list.
 

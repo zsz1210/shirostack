@@ -18,7 +18,7 @@ One file, `<YYYYMMDD>-light-<slug>.md`, directly in the Task records folder, or 
 ```markdown
 # Light: <the outcome, in one line>
 Files: <the files it may change> · Door: two-way · Stakes: <what the user loses if it fails>
-Candidate: <full sha> · Base: <sha> · Gate: <the AGENTS.md gate command>: pass | fail
+Candidate: <full sha> · Base: <sha> · Gate: <the check AGENTS.md names for a change of this size, or its gate command>: pass | fail
 Diff: <files changed in base..candidate>; within Files: yes | no
 Check: <the acceptance check, its command or observation, and the result>
 ```
